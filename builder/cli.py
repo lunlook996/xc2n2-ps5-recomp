@@ -617,6 +617,12 @@ def _stage_xc2n2_loose_data_dir(
                 effective_game_dir / "romfs",
                 game_dst / "romfs",
             )
+        # PC-launcher layout: exefs/ + romfs/ + dlc/<id>/romfs siblings.
+        if (effective_game_dir / "dlc").is_dir():
+            staged_files += _link_or_copy_tree_loose(
+                effective_game_dir / "dlc",
+                game_dst / "dlc",
+            )
 
     if log_cb is not None:
         log_cb(f"[loose] Staged complete PS5 data payload -> {data_dir} ({staged_files} files)")
