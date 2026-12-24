@@ -25,5 +25,8 @@
   "scenario": "nxrt_switch2",
   "engine_profile": "monolith_bf",
   "code_base": "0x40000000",
-  "flexible_memory_bytes": 1073741824
+  "flexible_memory_bytes": 1073741824,
+  "supports_fps_hud": true,
+  "supports_hud_position": true,
+  "supports_mods": false
 }
