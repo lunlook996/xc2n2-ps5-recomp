@@ -1,0 +1,64 @@
+# xc2n2-ps5-recomp — Xenoblade Chronicles 2: Switch 2 Edition (Native PS5 Static Recompilation)
+
+> **Status: M1 scaffold (2026-12-24). Not playable yet.** This repository was derived
+> from Cloudiny's `xc3n2-ps5-recomp` (PS5 base: `nxrt` runtime, `ps5/` platform layer,
+> Builder/ffpkg template) with the core game layer of weile10000's `xc2-ns2-recomp`
+> (Xenoblade Chronicles 2 – Nintendo Switch 2 Edition, retail 3.0.1) grafted in.
+> PC enhancement features (nav overlay, party switch, wardrobe, voice subtitles, PBR,
+> freecam, …) are intentionally cut for v1. See the port plan and M0 interface audit
+> in the parent project notes.
+
+Native **PlayStation 5 (`x86_64-sie-ps5`)** static recompilation port of
+**Xenoblade Chronicles 2 – Nintendo Switch 2 Edition (`v3.0.1`)**, powered by the
+`nxrecomp` + `nxrt` runtime, Mesa RADV NAVI21 Vulkan, DualSense prompts, and
+ShadowMountPlus All-in-One `.ffpkg` (UFS2) packaging.
+
+- **Title ID:** `PPSA89207` (provisional; adjacent to XC3's `PPSA89208`, catalog
+  collision recheck pending before any public release)
+- **Slug:** `xc2n2` · **Data slug:** `xc2n2-ps5` · **INI:** `xc2n2.ini`
+- **Scenario:** `nxrt_switch2` · **Engine profile:** `monolith_bf`
+- **License:** GPL-3.0-or-later (see `LICENSE`, `NOTICE`, `CREDITS.md`)
+
+## Legal Notice
+
+This repository contains only open-source adaptation code, build tooling, and
+documentation. **Zero copyrighted game files, dumps, decryption keys, lifted game
+code, translated shader caches, `eboot.bin` binaries, or artwork** are included.
+Users must supply their own legally obtained, decrypted game dump locally
+(`exefs/` + `romfs/`, retail 3.0.1) and build on their own machine.
+
+Independent, non-commercial fan project. Not affiliated with, authorized by, or
+endorsed by Nintendo, Monolith Soft, or Sony Interactive Entertainment.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `games/xc2ns2/` | Game identity/title facts (`nxrt::games::xc2ns2`) |
+| `xc2/` | XC2 core game layer: boot, sites, config, audio/opus, native res, frame rate, prompts |
+| `third_party/nxrt/` | Switch OS & NVN → Vulkan runtime (PS5-adapted, from xc3n2-ps5-recomp) |
+| `third_party/nxrecomp/` | AArch64 → C++20 static recompiler |
+| `ps5/` | PS5 platform backends (display, input, audio, memory, overlay, stubs) |
+| `builder/` | Desktop Builder (GUI/CLI), ffpkg packaging, FTP deploy, save manager |
+| `scripts/` | Lift/runtime build scripts, shader pre-translation, SDK setup |
+
+## Milestones
+
+- **M0** Interface audit — done (route: XC3 base + XC2 core game layer)
+- **M1** Scaffold repo, template tests green, Builder check — in progress
+- **M2** Lift 3.0.1 ExeFS (7 modules) to C++ and compile for `x86_64-sie-ps5`
+- **M3** Link signed `eboot.bin`, first boot log / title screen on real PS5
+- **M4** Playable: title → new game → opening battle → Goldmouth; audio, saves,
+  DualSense, AV1 cutscenes (dav1d) + Vorbis movie audio
+- **M5** Shader preload pack, 1440p→4K tuning, `.ffpkg`, Builder release
+
+## Credits
+
+- **Cloudiny** — PS5 port base (`xc3n2-ps5-recomp` and the ps5-switch-recomp template),
+  `ps5-kit` toolchain packaging, Builder/ffpkg infrastructure. The GPLv3 §7(b)
+  attribution notices in `NOTICE` (boot toast, Control Deck header, Builder credits)
+  must be preserved in redistributed or modified builds.
+- **weile10000** — `xc2-ns2-recomp` upstream (XC2 Switch 2 Edition PC recompilation,
+  core game layer, sites, config).
+- Upstream `nxrecomp` / `nxrt` / `fefw-recomp`, Mesa RADV, Ryujinx shader translator,
+  and the other components listed in `CREDITS.md` and `THIRD_PARTY_NOTICES.md`.
