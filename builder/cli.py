@@ -573,18 +573,24 @@ def _stage_xc2n2_loose_data_dir(
             staged_files += 1
 
     game_dst = data_dir / "game"
-    has_s2_layout = (effective_game_dir / "program" / "1" / "exefs").is_dir()
-    if has_s2_layout:
+    # Switch 2 layouts: program/1/{exefs,romfs} or .nup-extracted base/{exefs,romfs},
+    # both with a sibling dlc/ tree. Stage either as program/1/ + dlc/.
+    s2_src = None
+    if (effective_game_dir / "program" / "1" / "exefs").is_dir():
+        s2_src = effective_game_dir / "program" / "1"
+    elif (effective_game_dir / "base" / "exefs").is_dir():
+        s2_src = effective_game_dir / "base"
+    if s2_src is not None:
         staged_files += _link_or_copy_tree_loose(
-            effective_game_dir / "program" / "1" / "exefs",
+            s2_src / "exefs",
             game_dst / "program" / "1" / "exefs",
         )
         romfs_dst = game_dst / "program" / "1" / "romfs"
         romfs_dst.mkdir(parents=True, exist_ok=True)
         romfs_staged = 0
-        if (effective_game_dir / "program" / "1" / "romfs").is_dir():
+        if (s2_src / "romfs").is_dir():
             romfs_staged = _link_or_copy_tree_loose(
-                effective_game_dir / "program" / "1" / "romfs",
+                s2_src / "romfs",
                 romfs_dst,
             )
             staged_files += romfs_staged
@@ -647,6 +653,7 @@ def _run_xc2n2_switch2_pipeline(
     exefs_dir = None
     for cand in (
         effective_game_dir / "program" / "1" / "exefs",
+        effective_game_dir / "base" / "exefs",
         effective_game_dir / "game" / "program" / "1" / "exefs",
         effective_game_dir / "game" / "exefs",
         effective_game_dir / "exefs",

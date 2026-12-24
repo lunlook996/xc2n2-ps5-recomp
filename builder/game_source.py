@@ -68,6 +68,10 @@ def locate_extracted_dump(root: Path, max_depth: int = 3) -> Path | None:
         return None
     if _is_exefs_dir(root / "program" / "1" / "exefs"):
         return root
+    # .nup extraction layout: base/{exefs,romfs} + dlc/<id>/romfs siblings.
+    # Preserve the parent root so dlc/ stays visible downstream.
+    if _is_exefs_dir(root / "base" / "exefs"):
+        return root
     updates_dir = root / "updates"
     if updates_dir.is_dir():
         for upd in sorted((p for p in updates_dir.iterdir() if p.is_dir()), key=_update_sort_key, reverse=True):
