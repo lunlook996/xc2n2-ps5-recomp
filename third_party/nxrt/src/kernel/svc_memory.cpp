@@ -252,6 +252,19 @@ bool alias_alloc(uint64_t addr, uint64_t size) {
     const uint64_t base = addr & ~(mem::kAllocGranularity - 1);
     const uint64_t end = (addr + size + mem::kAllocGranularity - 1) & ~(mem::kAllocGranularity - 1);
     release_wait();   // a granule unmapped just before may still be reserved
+#ifdef __PROSPERO__
+    // Boot 5 (2026-12-26): the sdk's deterministic random pick for time:u shared memory is 0x7d95099000; plain
+    // mmap/VirtualAlloc cannot map there on PS5, but sceKernelReserveVirtualRange + DMEM commit (the same path
+    // module images and the heap use) can. Try that first; alias_free releases via mem::release_fixed.
+    if (mem::reserve_fixed(base, end - base, "alias window")) {
+        if (mem::commit(addr, size, mem::Prot::RW)) {
+            g_reserve_base[addr] = base;
+            return true;
+        }
+        mem::release_fixed(base);
+        return false;
+    }
+#endif
     const uint64_t p = os::vm_reserve(base, end - base, os::kPageReadWrite);
     if (!p) return false;
     if (p != base || !os::vm_commit(addr, size, os::kPageReadWrite)) {
@@ -270,6 +283,9 @@ void alias_free(uint64_t addr) {
         base = it->second;
         g_reserve_base.erase(it);
     }
+#ifdef __PROSPERO__
+    if (mem::release_fixed(base)) return;
+#endif
     if (!os::vm_release(base)) {
         NXLOG_E(kTag, "VirtualFree(%llx) failed, error %lu", U(base), static_cast<unsigned long>(os::last_error()));
     }
