@@ -54,12 +54,12 @@ endorsed by Nintendo, Monolith Soft, or Sony Interactive Entertainment.
 
 ## Versioning
 
-Test builds are numbered from `port_config.json` (`version`), which drives the
-Builder version string and the AppImage filename
-(`PS5Xc2n2Builder-v<version>-linux-x64.AppImage`). Every engine handed over for
-testing bumps the patch number (0.1.1, 0.1.2, …) — never reissue a changed
-build under the same version. When the filename changes, update
-`local_appimage` in Hub's `local_ports.json` to match.
+During local testing the version stays `0.1.0-scaffold` and the AppImage
+filename stays `PS5Xc2n2Builder-v0.1.0-scaffold-linux-x64.AppImage`, so Hub's
+`local_ports.json` (`local_appimage`) never needs editing between test
+builds — just overwrite the file. Individual test builds are distinguished
+by their SHA-256 and delivery date/commit, recorded with each handover.
+Numbered versions start when the port is published.
 
 ## Credits
 
