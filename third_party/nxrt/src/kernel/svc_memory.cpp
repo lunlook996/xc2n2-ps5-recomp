@@ -252,11 +252,21 @@ bool alias_alloc(uint64_t addr, uint64_t size) {
     const uint64_t base = addr & ~(mem::kAllocGranularity - 1);
     const uint64_t end = (addr + size + mem::kAllocGranularity - 1) & ~(mem::kAllocGranularity - 1);
     release_wait();   // a granule unmapped just before may still be reserved
-    // Boot 9 (2026-12-26): do NOT force-map guest-picked high addresses via
-    // reserve_fixed+DMEM commit -- reserve succeeds at 0x7d95099000 but commit
-    // segfaults (addr 0xc8). XC3 hardware log: vm_reserve fails there,
-    // MapSharedMemory returns 0xD401, and the guest tolerates it. Graceful
-    // failure is the correct behaviour.
+#ifdef __PROSPERO__
+    // Boot 10: guest picks now land in the reported ASLR window
+    // [0x6000000000, +64 GiB), where reserve+DMEM commit works (module-image
+    // path). At the old pick 0x7d95099000 commit segfaulted; do not retry
+    // force-mapping VAs >= 0x7c00000000.
+    if (base < 0x7c00000000ull && mem::reserve_fixed(base, end - base, "alias window")) {
+        if (mem::commit(addr, size, mem::Prot::RW)) {
+            g_reserve_base[addr] = base;
+            return true;
+        }
+        NXLOG_E(kTag, "alias_alloc 0x%llx: commit failed", (unsigned long long)addr);
+        mem::release_fixed(base);
+        return false;
+    }
+#endif
     const uint64_t p = os::vm_reserve(base, end - base, os::kPageReadWrite);
     if (!p) return false;
     if (p != base || !os::vm_commit(addr, size, os::kPageReadWrite)) {

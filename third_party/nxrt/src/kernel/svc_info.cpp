@@ -23,8 +23,20 @@ constexpr uint32_t kInvalidCombination = 0xE801;   // kernel result 116 (Invalid
 constexpr uint64_t kCoreMaskAppSwitch2 = 0x3f;                  // Switch 2: cores 0..5 (Pokopia NPDM ThreadInfo cores 0-5)
 constexpr uint64_t kCoreMaskApp = 0x7;                          // nxrt: cores 0..2, the three application cores
 constexpr uint64_t kPriorityMaskApp = 0x0FFFFFFFF0000000ull;    // nxrt: bits 28..59 = HOS priorities 0x1C..0x3B (kernel.h: applications 28..59)
+#ifdef __PROSPERO__
+// Boot 10 (2026-12-26): XC2 guest derefs null when MapSharedMemory fails at its
+// deterministic pick 0x7d95099000 (XC3 tolerates, XC2 does not), and commit at
+// that VA segfaults. Report a disjoint, host-mappable ASLR window instead:
+// [0x6000000000, +64 GiB) sits above the alias region (ends 0x4800000000) and
+// below main (0x7100000000), so guest random picks land where reserve+commit
+// works like module images. Boot 5's window overlapped the alias region and
+// the guest svcBreak'd on the overlap check.
+constexpr uint64_t kAslrRegionAddress = 0x6000000000ull;
+constexpr uint64_t kAslrRegionSize = 0x1000000000ull;
+#else
 constexpr uint64_t kAslrRegionAddress = 0x0008000000ull;       // chosen value (Switchbrew: no value given)
 constexpr uint64_t kAslrRegionSize = 0x7FF8000000ull;           // chosen value (Switchbrew: no value given)
+#endif
 constexpr uint64_t kTotalMemorySwitch2 = 0x2A0000000ull;        // Switch 2 application: 10.5 GiB (nxrt choice; Pokopia alone pools ~8 GiB)
 constexpr uint64_t kTotalMemoryAvailable = 0xCD500000ull;       // chosen value: ~3.2 GiB, like an application ([memory] app_memory_mb overrides)
 constexpr uint64_t kUsedMemoryOverhead = 0x4000000ull;          // chosen value: 64 MiB added to the heap size for "used"
