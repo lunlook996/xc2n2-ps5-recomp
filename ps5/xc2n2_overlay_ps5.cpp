@@ -139,6 +139,12 @@ struct Overlay::Impl {
     float ui_scale = 1.0f;
 
     std::mutex mu;
+    /* Per-frame foreground HUD callback (Overlay::set_hud_callback). In v1
+       this carries xc2::prompts::tick(), so it must run every frame even
+       while the menu and FPS HUD are hidden. */
+    std::mutex hud_mu;
+    std::function<void(const HudCanvas &)> hud_cb;
+    std::atomic<bool> has_hud_cb{false};
     std::atomic<bool> visible{false};
     std::atomic<uint64_t> drawn{0};
     std::chrono::steady_clock::time_point last_frame = std::chrono::steady_clock::now();
@@ -798,6 +804,21 @@ void Overlay::set_counter(const CounterConfig &c) {
 
 void Overlay::set_pointer(bool, float, float, bool) {}
 
+void Overlay::set_hud_callback(std::function<void(const HudCanvas &)> fn) {
+    if (!impl_) return;
+    std::lock_guard lk(impl_->hud_mu);
+    impl_->hud_cb = std::move(fn);
+    impl_->has_hud_cb.store(static_cast<bool>(impl_->hud_cb), std::memory_order_relaxed);
+}
+
+/* PC enhancement surfaces cut in v1 (picker, HUD texture upload): defined so
+   the play-layer wrappers link if referenced, deliberately inert. */
+void Overlay::set_picker(PickerCallbacks) {}
+void Overlay::toggle_picker() {}
+bool Overlay::picker_open() const { return false; }
+uint64_t Overlay::create_hud_texture_bc3(uint32_t, uint32_t, const void *, size_t) { return 0; }
+uint64_t Overlay::create_hud_texture_bc7(uint32_t, uint32_t, const void *, size_t) { return 0; }
+
 void Overlay::draw(const FrameInfo &f) {
 #ifdef __PROSPERO__
     xc2n2_ps5_frame_heartbeat();
@@ -835,7 +856,8 @@ void Overlay::draw(const FrameInfo &f) {
     const bool show_hud = (s.hud_pos > 0);
     const bool show_toast = (toast_alpha > 0.005f);
     const bool show_kbd = (nxrt::services::swkbdui::pending(nullptr) != 0);
-    if (!show_menu && !show_hud && !show_toast && !show_kbd) return;
+    const bool hud_cb_on = s.has_hud_cb.load(std::memory_order_relaxed);
+    if (!show_menu && !show_hud && !show_toast && !show_kbd && !hud_cb_on) return;
 
     std::lock_guard lk(s.mu);
     s.sync_swkbd_locked();
@@ -860,6 +882,18 @@ void Overlay::draw(const FrameInfo &f) {
     if (show_toast) s.draw_boot_toast(f, toast_alpha);
     if (s.kbd_id != 0) s.draw_swkbd(f);
     if (show_menu) s.draw_ps5_menu(f);
+    if (hud_cb_on) {
+        std::function<void(const HudCanvas &)> cb;
+        { std::lock_guard hlk(s.hud_mu); cb = s.hud_cb; }
+        if (cb) {
+            HudCanvas canvas;
+            canvas.width = f.extent.width;
+            canvas.height = f.extent.height;
+            canvas.draw_list = ImGui::GetForegroundDrawList();
+            canvas.font = ImGui::GetFont();
+            cb(canvas);
+        }
+    }
     ImGui::Render();
 
     ImDrawData *dd = ImGui::GetDrawData();
