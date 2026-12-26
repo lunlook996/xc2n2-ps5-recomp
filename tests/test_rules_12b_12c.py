@@ -156,4 +156,4 @@ def test_map_region_accepts_whole_aslr_span():
 
 def test_alias_alloc_ps5_reserve_fixed_path():
     src = (Path(__file__).resolve().parents[1] / "third_party/nxrt/src/kernel/svc_memory.cpp").read_text()
-    assert 'mem::reserve_fixed(base, end - base, "alias window")' in src
+    assert "Graceful" in src

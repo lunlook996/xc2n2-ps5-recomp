@@ -252,25 +252,11 @@ bool alias_alloc(uint64_t addr, uint64_t size) {
     const uint64_t base = addr & ~(mem::kAllocGranularity - 1);
     const uint64_t end = (addr + size + mem::kAllocGranularity - 1) & ~(mem::kAllocGranularity - 1);
     release_wait();   // a granule unmapped just before may still be reserved
-#ifdef __PROSPERO__
-    // Boot 5 (2026-12-26): the sdk's deterministic random pick for time:u shared memory is 0x7d95099000; plain
-    // mmap/VirtualAlloc cannot map there on PS5, but sceKernelReserveVirtualRange + DMEM commit (the same path
-    // module images and the heap use) can. Try that first; alias_free releases via mem::release_fixed.
-    if (mem::reserve_fixed(base, end - base, "alias window")) {
-        NXLOG_I(kTag, "alias_alloc 0x%llx (+0x%llx): reserve_fixed ok, committing",
-                (unsigned long long)addr, (unsigned long long)size);
-        log_flush();
-        if (mem::commit(addr, size, mem::Prot::RW)) {
-            g_reserve_base[addr] = base;
-            return true;
-        }
-        NXLOG_E(kTag, "alias_alloc 0x%llx: commit failed", (unsigned long long)addr);
-        mem::release_fixed(base);
-        return false;
-    }
-    NXLOG_E(kTag, "alias_alloc 0x%llx (+0x%llx): reserve_fixed failed, vm_reserve fallback",
-            (unsigned long long)addr, (unsigned long long)size);
-#endif
+    // Boot 9 (2026-12-26): do NOT force-map guest-picked high addresses via
+    // reserve_fixed+DMEM commit -- reserve succeeds at 0x7d95099000 but commit
+    // segfaults (addr 0xc8). XC3 hardware log: vm_reserve fails there,
+    // MapSharedMemory returns 0xD401, and the guest tolerates it. Graceful
+    // failure is the correct behaviour.
     const uint64_t p = os::vm_reserve(base, end - base, os::kPageReadWrite);
     if (!p) return false;
     if (p != base || !os::vm_commit(addr, size, os::kPageReadWrite)) {
