@@ -213,6 +213,10 @@ def main() -> int:
         "-DNXRT_HAVE_DAV1D=0",
         "-DNXRT_HAVE_LIBVPX=1",
         "-DNXRT_HAVE_VORBIS=0",
+        # Retail 3.0.1 ExeFS has 7 modules; without this xc2_boot registers
+        # only rtld/main/subsdk0/sdk and guest rtld svcBreaks at startup
+        # (first hardware boot, 2026-12-26).
+        "-DXC2_MODULES_7=1",
         "-Os",
         "-mfma",
         "-mcx16",

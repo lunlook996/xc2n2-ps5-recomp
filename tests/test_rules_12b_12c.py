@@ -130,3 +130,11 @@ def test_pack_shaders_refuses_zero_shader_pack(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="0 translated shaders"):
         pack_shader_preload.pack_shaders(cache_dir, out_pack)
     assert not out_pack.exists()
+
+
+def test_ps5_build_defines_xc2_modules_7() -> None:
+    # First hardware boot (2026-12-26) svcBreak'd in guest rtld because the
+    # PS5 build lacked XC2_MODULES_7, so xc2_boot registered only
+    # rtld/main/subsdk0/sdk and subsdk1-3 never loaded.
+    src = Path(build_xc2n2_ps5.__file__).read_text(encoding="utf-8")
+    assert '"-DXC2_MODULES_7=1"' in src
