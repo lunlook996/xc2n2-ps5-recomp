@@ -212,7 +212,15 @@ int main(int argc, char **argv) {
 #endif
     std::string exefs;
     std::string link = "host";
+#ifdef __PROSPERO__
+    // Boot 6 (2026-12-26): rtld entry dies on the time:u shared-memory map
+    // failure (0x7d95099000, same pick XC3 survives); XC3 hardware log shows
+    // start entry tolerates it. Default to start on PS5; [ps5] entry_mode
+    // in the launcher ini can still select rtld/main.
+    std::string entry_mode = "start";
+#else
     std::string entry_mode = "rtld";
+#endif
     std::string programs_file;
     bool prepare_only = false;
     bool force_prepare = false;

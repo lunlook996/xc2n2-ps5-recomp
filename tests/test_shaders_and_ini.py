@@ -291,9 +291,9 @@ def test_custom_data_root_ini_and_marker(tmp_path: Path) -> None:
     for src in (boot_cpp, stubs):
         assert "/app0/xc2n2_data_root.txt" in src
         assert '"data_root"' in src
-    # entry_mode fallback: ini default rtld, boot parses it even when the
+    # entry_mode: ini default start, boot parses it even when the
     # deploy marker pins data_root, start resolves nn::init::Start by symbol
-    assert "entry_mode = rtld" in ini
+    assert "entry_mode = start" in ini
     assert '"entry_mode"' in boot_cpp
     assert "_ZN2nn4init5StartEmmPFvvES2_S2_" in boot_cpp
     assert "xc2_run_initializers" in boot_cpp
