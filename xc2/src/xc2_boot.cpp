@@ -217,7 +217,7 @@ int main(int argc, char **argv) {
     bool prepare_only = false;
     bool force_prepare = false;
     uint64_t addr_override = 0;
-    const char *logp = "xc2_boot.log";
+    std::string logp = "xc2_boot.log";
     for (int i = 1; i < argc; i++) {
         auto arg = [&](const char *n) { return !std::strcmp(argv[i], n) && i + 1 < argc; };
         if (arg("--exefs")) exefs = argv[++i];
@@ -365,6 +365,7 @@ int main(int argc, char **argv) {
         setenv("NXRT_NVN_GPL", "false", 0);
         setenv("NXRT_NVN_ASYNC_PIPELINE_THREADS", "1", 0);
         setenv("NXRT_HID_ALL_LIFOS", "1", 0);
+        if (logp == "xc2_boot.log") logp = data_root + "/logs/xc2n2_boot.log";
 #else
         die("--exefs is required: point it at the ExeFS you dumped from your own copy");
 #endif
@@ -376,7 +377,7 @@ int main(int argc, char **argv) {
     nxrt::game::set_current(&xc2::play::game_info());
 
     nxrt::InitOptions opt;
-    opt.log_path = logp;
+    opt.log_path = logp.c_str();
     if (!nxrt::init(opt)) die("runtime start-up failed (address-space layout)");
 #ifdef __PROSPERO__
     {

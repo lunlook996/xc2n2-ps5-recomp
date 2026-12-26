@@ -291,3 +291,10 @@ def test_custom_data_root_ini_and_marker(tmp_path: Path) -> None:
     for src in (boot_cpp, stubs):
         assert "/app0/xc2n2_data_root.txt" in src
         assert '"data_root"' in src
+
+
+def test_runtime_log_lands_in_logs_dir() -> None:
+    root = Path(__file__).resolve().parent.parent
+    boot_cpp = (root / "xc2" / "src" / "xc2_boot.cpp").read_text(encoding="utf-8")
+    # Hub bug-report fetch only collects <data_root>/logs/*.log
+    assert 'logp = data_root + "/logs/xc2n2_boot.log"' in boot_cpp
