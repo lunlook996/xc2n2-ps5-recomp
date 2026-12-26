@@ -253,16 +253,15 @@ bool alias_alloc(uint64_t addr, uint64_t size) {
     const uint64_t end = (addr + size + mem::kAllocGranularity - 1) & ~(mem::kAllocGranularity - 1);
     release_wait();   // a granule unmapped just before may still be reserved
 #ifdef __PROSPERO__
-    // Boot 10: guest picks now land in the reported ASLR window
-    // [0x6000000000, +64 GiB), where reserve+DMEM commit works (module-image
-    // path). At the old pick 0x7d95099000 commit segfaulted; do not retry
-    // force-mapping VAs >= 0x7c00000000.
-    if (base < 0x7c00000000ull && mem::reserve_fixed(base, end - base, "alias window")) {
+    // Boot 11 review (local AI expert, 2026-12-27): base is 64 KiB aligned and
+    // is the g_fixed key, so commit's u0 lookup hits; the failure must be in
+    // DMEM alloc/map, previously silent. Log rc at each step (memory_ps5).
+    if (mem::reserve_fixed(base, end - base, "alias window")) {
         if (mem::commit(addr, size, mem::Prot::RW)) {
             g_reserve_base[addr] = base;
             return true;
         }
-        NXLOG_E(kTag, "alias_alloc 0x%llx: commit failed", (unsigned long long)addr);
+        NXLOG_E(kTag, "alias_alloc 0x%llx (+0x%llx): base=0x%llx commit failed", (unsigned long long)addr, (unsigned long long)size, (unsigned long long)base);
         mem::release_fixed(base);
         return false;
     }

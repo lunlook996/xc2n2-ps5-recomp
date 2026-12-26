@@ -95,7 +95,13 @@ bool map_dmem_fixed(uint64_t va, int64_t phys, Prot p) {
 #ifdef __PROSPERO__
     void *addr = reinterpret_cast<void *>(static_cast<uintptr_t>(va));
     int rc = sceKernelMapDirectMemory(&addr, kGran, ps5_prot(p), PS5_KERNEL_MAP_FIXED, phys, kGran);
-    return rc == 0 && reinterpret_cast<uint64_t>(addr) == va;
+    if (rc != 0 || reinterpret_cast<uint64_t>(addr) != va) {
+        NXLOG_E(kTag, "sceKernelMapDirectMemory va=0x%llx phys=0x%llx prot=0x%x rc=0x%x got=%p",
+                (unsigned long long)va, (unsigned long long)phys,
+                static_cast<unsigned>(ps5_prot(p)), static_cast<unsigned>(rc), addr);
+        return false;
+    }
+    return true;
 #else
     (void)va; (void)phys; (void)p;
     return false;
@@ -315,9 +321,18 @@ bool commit(uint64_t addr, uint64_t size, Prot p) {
     const uint64_t u1 = align_up(addr + size, kGran);
     std::lock_guard lk(g_fixed_mu);
     auto it = g_fixed.upper_bound(u0);
-    if (it == g_fixed.begin()) return false;
+    if (it == g_fixed.begin()) {
+        NXLOG_E(kTag, "commit 0x%llx (+0x%llx): no fixed region for unit 0x%llx",
+                (unsigned long long)addr, (unsigned long long)size, (unsigned long long)u0);
+        return false;
+    }
     --it;
-    if (u1 > it->first + it->second.size) return false;
+    if (u1 > it->first + it->second.size) {
+        NXLOG_E(kTag, "commit 0x%llx (+0x%llx): units outside region 0x%llx (+0x%llx)",
+                (unsigned long long)addr, (unsigned long long)size,
+                (unsigned long long)it->first, (unsigned long long)it->second.size);
+        return false;
+    }
     for (uint64_t u = u0; u < u1; u += kGran) {
         auto uit = it->second.units.find(u);
         if (uit == it->second.units.end()) {

@@ -156,4 +156,4 @@ def test_map_region_accepts_whole_aslr_span():
 
 def test_alias_alloc_ps5_reserve_fixed_path():
     src = (Path(__file__).resolve().parents[1] / "third_party/nxrt/src/kernel/svc_memory.cpp").read_text()
-    assert "0x7c00000000" in src
+    assert "reserve_fixed(base" in src
