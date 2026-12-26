@@ -256,28 +256,35 @@ int main(int argc, char **argv) {
                 return out;
             };
             custom_root = read_first_line("/app0/xc2n2_data_root.txt");
-            if (custom_root.empty() || custom_root[0] != '/') {
-                custom_root.clear();
-                if (FILE *fp = std::fopen("/app0/xc2n2.ini", "r")) {
-                    char buf[512];
-                    bool in_ps5 = false;
-                    while (std::fgets(buf, sizeof(buf), fp)) {
-                        std::string line = buf;
-                        if (!line.empty() && line[0] == '[') in_ps5 = (line.rfind("[ps5]", 0) == 0);
-                        if (!in_ps5) continue;
-                        const size_t eq = line.find('=');
-                        if (eq == std::string::npos) continue;
-                        std::string key = line.substr(0, eq);
-                        while (!key.empty() && (key.back() == ' ' || key.back() == '\t')) key.pop_back();
-                        if (key != "data_root") continue;
-                        std::string val = line.substr(eq + 1);
-                        const size_t b = val.find_first_not_of(" \t");
-                        const size_t e = val.find_last_not_of(" \t\r\n");
-                        if (b != std::string::npos) custom_root = val.substr(b, e - b + 1);
-                        break;
+            const bool marker_root = !custom_root.empty() && custom_root[0] == '/';
+            if (!marker_root) custom_root.clear();
+            // Always read the launcher ini: [ps5] entry_mode must apply even
+            // when the deploy marker pins data_root. The marker still wins
+            // for data_root itself.
+            if (FILE *fp = std::fopen("/app0/xc2n2.ini", "r")) {
+                char buf[512];
+                bool in_ps5 = false;
+                while (std::fgets(buf, sizeof(buf), fp)) {
+                    std::string line = buf;
+                    if (!line.empty() && line[0] == '[') in_ps5 = (line.rfind("[ps5]", 0) == 0);
+                    if (!in_ps5) continue;
+                    const size_t eq = line.find('=');
+                    if (eq == std::string::npos) continue;
+                    std::string key = line.substr(0, eq);
+                    while (!key.empty() && (key.back() == ' ' || key.back() == '\t')) key.pop_back();
+                    if (key != "data_root" && key != "entry_mode") continue;
+                    std::string val = line.substr(eq + 1);
+                    const size_t b = val.find_first_not_of(" \t");
+                    const size_t e = val.find_last_not_of(" \t\r\n");
+                    if (b == std::string::npos) continue;
+                    val = val.substr(b, e - b + 1);
+                    if (key == "data_root") {
+                        if (!marker_root) custom_root = val;
+                    } else if (val == "rtld" || val == "start" || val == "main") {
+                        entry_mode = val;
                     }
-                    std::fclose(fp);
                 }
+                std::fclose(fp);
             }
             while (custom_root.size() > 1 && custom_root.back() == '/') custom_root.pop_back();
             if (!custom_root.empty() && custom_root[0] != '/') custom_root.clear();
@@ -844,7 +851,7 @@ int main(int argc, char **argv) {
     uint64_t entry = entry_mode == "main" ? (main_base + 0x69fb7c) : module_base("rtld");
     if (addr_override) entry = addr_override;
     g_main_handle = h;   // the SDK boot-parameter hook (ThreadManagerImplByHorizon) needs it
-    uint64_t a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+    uint64_t a0 = 0, a1 = 0, a2 = 0, a3 = 0, a4 = 0;
     if (entry_mode == "rtld") {
         // Horizon's loader passes the main thread handle in x1 to rtld
         // (XC3 base does the same). Leaving it 0 svcBreaks in sdk init on
@@ -852,20 +859,49 @@ int main(int argc, char **argv) {
         a1 = h;
     }
     if (entry_mode == "start") {
-        // What the console loader does after relocation: run main's DT_INIT (the C++ constructors), then
-        // nn::init::Start(0, main thread handle, nnMain, UserExceptionHandler).
-        entry = module_base("sdk") + 0x68668;             // nn::init::Start
-        a1 = h;
-        a2 = main_base + 0x69fb7c;                  // nnMain
-        a3 = module_base("sdk") + 0x8fea4;                // nn::os::detail::UserExceptionHandler
+        // XC3-base entry (hardware-verified there), ported as the fallback
+        // if rtld entry keeps svcBreaking in sdk init: nn::init::Start(
+        // main thread handle, arg block, rtld startup, init, fini). Start
+        // calls nnosInitialize/nninitStartup, then init, then nnMain.
+        // Resolve Start by symbol: the old upstream offset (sdk+0x68668)
+        // and its 4-arg convention were never verified on this sdk.
+        entry = nxrt::nxmodule_find_export("_ZN2nn4init5StartEmmPFvvES2_S2_");
+        if (!entry) die("entry_mode=start: nn::init::Start not found in sdk exports");
+        NXLOG_I("boot", "entry_mode=start: nn::init::Start at sdk+0x%llx",
+                static_cast<unsigned long long>(entry - module_base("sdk")));
+        a0 = h;
+        a1 = 0;  // no console process arguments
+        a2 = module_base("rtld") + 0x1c64;  // rtld startup callback (XC3 base; same rtld build)
+        a3 = nxrt::hle_register("xc2_run_initializers", [](Ctx *c) {
+            // Every SDK-built DSO's DT_INIT already walks its init_array.
+            for (const char *name : {"sdk", "subsdk3", "subsdk2", "subsdk1", "subsdk0", "main"}) {
+                nxrt::Module *m = nxrt::module_by_name(name);
+                if (!m || !nxrt::fn_lookup(m->init_function())) die("missing initializer for %s", name);
+                NXLOG_I("boot", "running %s DT_INIT (%zu constructors)", name, m->init_array().size());
+                const Ctx saved = *c;
+                nxrt::dispatch_call(c, m->init_function());
+                *c = saved;
+            }
+        });
+        a4 = nxrt::hle_register("xc2_run_finalizers", [](Ctx *c) {
+            for (const char *name : {"main", "subsdk0", "subsdk1", "subsdk2", "subsdk3", "sdk"}) {
+                nxrt::Module *m = nxrt::module_by_name(name);
+                if (!m || !nxrt::fn_lookup(m->fini_function())) die("missing finalizer for %s", name);
+                const Ctx saved = *c;
+                nxrt::dispatch_call(c, m->fini_function());
+                *c = saved;
+            }
+        });
     }
     if (!nxrt::fn_lookup(entry)) die("the lifted module has no function at 0x%llx", (unsigned long long)entry);
     ctx->x[0] = a0;
     ctx->x[1] = a1;
     ctx->x[2] = a2;
     ctx->x[3] = a3;
+    ctx->x[4] = a4;
     ctx->x[30] = 0;
-    NXLOG_I("boot", "entering guest at 0x%llx (x1 = main thread handle 0x%x)", static_cast<unsigned long long>(entry), h);
+    NXLOG_I("boot", "entering guest at 0x%llx (mode %s, main thread handle 0x%x)",
+            static_cast<unsigned long long>(entry), entry_mode.c_str(), h);
     nxrt::dispatch_call(ctx, entry);
     NXLOG_I("boot", "the entry function returned (x0 = 0x%llx)", static_cast<unsigned long long>(ctx->x[0]));
     nxrt::kernel::main_thread_release();

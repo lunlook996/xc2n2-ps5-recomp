@@ -515,6 +515,10 @@ def _write_xc2n2_runtime_ini(
         "# and put the data payload there. The xc2n2_data_root.txt marker beside\n"
         "# eboot.bin (written at deploy) overrides this. Default below.\n"
         f"data_root = /data/{DATA_SLUG}\n"
+        "# Guest entry: rtld (default) or start (XC3-style nn::init::Start\n"
+        "# fallback if rtld entry crashes in sdk init). Edit + relaunch,\n"
+        "# no rebuild needed. Read from the launcher ini beside eboot.bin.\n"
+        "entry_mode = rtld\n"
     )
     ini_path.parent.mkdir(parents=True, exist_ok=True)
     ini_path.write_text(ini_text, encoding="utf-8")

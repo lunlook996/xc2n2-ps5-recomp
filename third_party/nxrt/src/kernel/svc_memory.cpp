@@ -128,7 +128,17 @@ bool in_map_region(uint64_t addr, uint64_t size) {
     // sdk asks for MapSharedMemory at a randomly picked address and picked 0x7455cb0000, in the gap between main's image and the
     // SDK base (HANDOVER 90). alias_alloc() still refuses anything the host already has mapped (the images, the heap view, the
     // stacks, the kernel region), so the guard that matters stays.
-    return within(addr, size, kMapRegionBase, mem::kSdkBase - kMapRegionBase) || within(addr, size, mem::alias_base(), mem::kAliasSize);
+    // Boot 3 (2026-12-26): the time:u shared-memory map picked 0x7d95099000, above the stack region and outside the
+    // old <kSdkBase window; refusal left a null pointer the sdk dereferenced (SIGSEGV addr 0xc8). The guest picks
+    // anywhere in the ASLR region GetInfo reports, so accept that whole span except the spans the layout owns;
+    // alias_alloc() still refuses anything the host already has mapped.
+    if (!within(addr, size, kMapRegionBase, kMapRegionSize)) return false;
+    if (within(addr, size, mem::kRemoteBase, mem::kRemoteSize)) return false;
+    if (within(addr, size, mem::kSdkBase, mem::kHeapBase - mem::kSdkBase)) return false;   // sdk/subsdk images
+    if (within(addr, size, mem::kHeapBase, mem::kHeapMax)) return false;
+    if (within(addr, size, mem::kStackBase, mem::kStackSize)) return false;
+    if (within(addr, size, mem::kKernelBase, mem::kKernelSize)) return false;
+    return true;
 }
 
 std::map<uint64_t, uint64_t> g_reserve_base;   // window address -> base of its host reservation (differs when addr is not 64 KiB aligned)
