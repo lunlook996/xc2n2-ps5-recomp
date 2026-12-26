@@ -813,8 +813,15 @@ int main(int argc, char **argv) {
         return 0;
     });
     // XC2_301_OPUS=1: the hardware Opus decoder replaced by the SDK's own software one (x2_opus301.cpp, HANDOVER 90).
+#ifdef __PROSPERO__
+    // PS5 has no hardware Opus / nn::audio sink: always install the software
+    // bridges (XC3 base installs unconditionally; env gates are PC-dev only).
+    xc2_opus301_install();
+    xc2_audio301_install();
+#else
     if (std::getenv("XC2_301_OPUS")) xc2_opus301_install();
     if (std::getenv("XC2_301_AUDIO")) xc2_audio301_install();
+#endif
     // The game reaches NVN only through `nvnBootstrapLoader` (an sdk export): force it to the host NVN shell.
     nxrt::module_override_symbol("nvnBootstrapLoader");
     if (const uint64_t def = nxrt::nxmodule_find_export("nvnBootstrapLoader"))
@@ -838,6 +845,12 @@ int main(int argc, char **argv) {
     if (addr_override) entry = addr_override;
     g_main_handle = h;   // the SDK boot-parameter hook (ThreadManagerImplByHorizon) needs it
     uint64_t a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+    if (entry_mode == "rtld") {
+        // Horizon's loader passes the main thread handle in x1 to rtld
+        // (XC3 base does the same). Leaving it 0 svcBreaks in sdk init on
+        // PS5 hardware (boots 1-2, 2026-12-26).
+        a1 = h;
+    }
     if (entry_mode == "start") {
         // What the console loader does after relocation: run main's DT_INIT (the C++ constructors), then
         // nn::init::Start(0, main thread handle, nnMain, UserExceptionHandler).

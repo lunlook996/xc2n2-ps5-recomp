@@ -138,3 +138,11 @@ def test_ps5_build_defines_xc2_modules_7() -> None:
     # rtld/main/subsdk0/sdk and subsdk1-3 never loaded.
     src = Path(build_xc2n2_ps5.__file__).read_text(encoding="utf-8")
     assert '"-DXC2_MODULES_7=1"' in src
+
+
+def test_rtld_entry_passes_main_thread_handle() -> None:
+    # Boots 1-2 (2026-12-26) svcBreak'd in sdk init: rtld entry left x1=0
+    # instead of the main thread handle Horizon's loader passes.
+    boot = (Path(__file__).resolve().parents[1] / "xc2/src/xc2_boot.cpp").read_text(encoding="utf-8")
+    assert 'if (entry_mode == "rtld")' in boot
+    assert "a1 = h;" in boot
