@@ -910,6 +910,7 @@ int main(int argc, char **argv) {
     ctx->x[30] = 0;
     NXLOG_I("boot", "entering guest at 0x%llx (mode %s, main thread handle 0x%x)",
             static_cast<unsigned long long>(entry), entry_mode.c_str(), h);
+    nxrt::log_flush();  // boots 7/8: crash tail lost to buffering
     nxrt::dispatch_call(ctx, entry);
     NXLOG_I("boot", "the entry function returned (x0 = 0x%llx)", static_cast<unsigned long long>(ctx->x[0]));
     nxrt::kernel::main_thread_release();

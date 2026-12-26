@@ -257,13 +257,19 @@ bool alias_alloc(uint64_t addr, uint64_t size) {
     // mmap/VirtualAlloc cannot map there on PS5, but sceKernelReserveVirtualRange + DMEM commit (the same path
     // module images and the heap use) can. Try that first; alias_free releases via mem::release_fixed.
     if (mem::reserve_fixed(base, end - base, "alias window")) {
+        NXLOG_I(kTag, "alias_alloc 0x%llx (+0x%llx): reserve_fixed ok, committing",
+                (unsigned long long)addr, (unsigned long long)size);
+        log_flush();
         if (mem::commit(addr, size, mem::Prot::RW)) {
             g_reserve_base[addr] = base;
             return true;
         }
+        NXLOG_E(kTag, "alias_alloc 0x%llx: commit failed", (unsigned long long)addr);
         mem::release_fixed(base);
         return false;
     }
+    NXLOG_E(kTag, "alias_alloc 0x%llx (+0x%llx): reserve_fixed failed, vm_reserve fallback",
+            (unsigned long long)addr, (unsigned long long)size);
 #endif
     const uint64_t p = os::vm_reserve(base, end - base, os::kPageReadWrite);
     if (!p) return false;
