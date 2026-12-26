@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import struct
 from pathlib import Path
 
 from builder import cli
@@ -39,7 +40,8 @@ def test_stage_loose_data_dir_stages_complete_switch2_payload(tmp_path: Path) ->
     title_dir.mkdir(parents=True)
     (title_dir / "xc2n2.ini").write_text("[system]\nlanguage = auto\n", encoding="utf-8")
     (title_dir / "skip_fs.txt").write_text("deadbeef\n", encoding="utf-8")
-    (title_dir / "shader_cache.preload.pack").write_bytes(b"NXSPACK1")
+    valid_pack = struct.pack("<8sIIQQ", b"NXSPACK1", 1, 1, 32, 0) + b"\x00" * 40
+    (title_dir / "shader_cache.preload.pack").write_bytes(valid_pack)
     (title_dir / "shader_cache").mkdir()
     (title_dir / "shader_cache" / "results.tsv").write_text("h\tok\n", encoding="utf-8")
 
@@ -59,7 +61,7 @@ def test_stage_loose_data_dir_stages_complete_switch2_payload(tmp_path: Path) ->
     assert data_dir == tmp_path / "data_xc2n2_ps5"
     assert (data_dir / "xc2n2.ini").is_file()
     assert (data_dir / "skip_fs.txt").is_file()
-    assert (data_dir / "shader_cache.preload.pack").read_bytes() == b"NXSPACK1"
+    assert (data_dir / "shader_cache.preload.pack").read_bytes() == valid_pack
     assert (data_dir / "shader_cache" / "results.tsv").is_file()
     assert (data_dir / "game" / "program" / "1" / "exefs" / "main").read_bytes() == b"NSO0"
     assert (data_dir / "game" / "program" / "1" / "romfs" / "dummy.bin").read_bytes() == b"12345"
@@ -99,3 +101,32 @@ def test_port_config_declares_headless_hub_engine() -> None:
     assert cfg["default_framegen"] == "off"
     assert cfg["default_fps_hud"] is True
     assert cfg["default_hud_pos"] == "bottom_left"
+
+
+def test_nxspack_shader_count_rejects_empty_and_truncated_packs(tmp_path: Path) -> None:
+    empty = tmp_path / "empty.pack"
+    empty.write_bytes(struct.pack("<8sIIQQ", b"NXSPACK1", 1, 0, 32, 0))
+    assert cli._nxspack_shader_count(empty) is None
+
+    truncated = tmp_path / "truncated.pack"
+    truncated.write_bytes(struct.pack("<8sIIQQ", b"NXSPACK1", 1, 3, 32, 0) + b"\x00" * 40)
+    assert cli._nxspack_shader_count(truncated) is None
+
+    valid = tmp_path / "valid.pack"
+    valid.write_bytes(struct.pack("<8sIIQQ", b"NXSPACK1", 1, 2, 32, 0) + b"\x00" * 80)
+    assert cli._nxspack_shader_count(valid) == 2
+    assert cli._nxspack_shader_count(tmp_path / "missing.pack") is None
+
+
+def test_pack_shaders_refuses_zero_shader_pack(tmp_path: Path) -> None:
+    import pytest
+
+    from scripts import pack_shader_preload
+
+    cache_dir = tmp_path / "shader_cache"
+    cache_dir.mkdir()
+    (cache_dir / "results.tsv").write_text("hash\tstatus\n", encoding="utf-8")
+    out_pack = tmp_path / "shader_cache.preload.pack"
+    with pytest.raises(SystemExit, match="0 translated shaders"):
+        pack_shader_preload.pack_shaders(cache_dir, out_pack)
+    assert not out_pack.exists()

@@ -390,6 +390,16 @@ def pack_shaders(
         out.seek(0)
         out.write(hdr)
 
+    if not entries:
+        # Fail fast: a 0-shader pack is a silent black-screen deployment.
+        # PS5RecompHub v0.4.8 blocks it at deploy time, but only after the
+        # full build has already burned its time.
+        out_pack.unlink(missing_ok=True)
+        raise SystemExit(
+            f"Refusing to write empty NXSPACK1 preload pack {out_pack}: "
+            f"0 translated shaders packed (missing={missing}) from {cache_dir}"
+        )
+
     if out_skip_fs is not None:
         merged = set(loop_fs_hashes)
         if base_skip_fs is not None and base_skip_fs.is_file():

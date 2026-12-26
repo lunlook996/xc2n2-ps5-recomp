@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -544,6 +545,30 @@ def _link_or_copy_tree_loose(src_dir: Path, dst_dir: Path) -> int:
     return count
 
 
+def _nxspack_shader_count(pack_path: Path) -> int | None:
+    """Return the translated-shader count of an NXSPACK1 preload pack, or None if invalid.
+
+    Header is ``<8sIIQQ`` (magic, version, count, index_offset, reserved);
+    each index entry is 40 bytes. A pack that is truncated, has the wrong
+    magic, or whose index runs past EOF is invalid, as is a 0-shader pack
+    (PS5RecompHub v0.4.8 blocks those at deploy time).
+    """
+    try:
+        size = pack_path.stat().st_size
+        if size < 32:
+            return None
+        with pack_path.open("rb") as fh:
+            header = fh.read(32)
+    except OSError:
+        return None
+    magic, _version, count, index_offset, _reserved = struct.unpack("<8sIIQQ", header)
+    if magic != b"NXSPACK1" or count == 0:
+        return None
+    if index_offset < 32 or index_offset + count * 40 > size:
+        return None
+    return count
+
+
 def _stage_xc2n2_loose_data_dir(
     *,
     title_dir: Path,
@@ -564,13 +589,20 @@ def _stage_xc2n2_loose_data_dir(
 
     if include_shaders:
         pack_src = title_dir / "shader_cache.preload.pack"
-        if pack_src.is_file():
-            _link_or_copy_file(pack_src, data_dir / "shader_cache.preload.pack")
-            staged_files += 1
+        if _nxspack_shader_count(pack_src) is None:
+            raise ValueError(
+                f"Refusing to stage Loose Files without a valid shader preload pack: "
+                f"{pack_src} is missing, truncated, or contains 0 translated shaders"
+            )
+        _link_or_copy_file(pack_src, data_dir / "shader_cache.preload.pack")
+        staged_files += 1
         tsv_src = title_dir / "shader_cache" / "results.tsv"
-        if tsv_src.is_file():
-            _link_or_copy_file(tsv_src, data_dir / "shader_cache" / "results.tsv")
-            staged_files += 1
+        if not tsv_src.is_file():
+            raise FileNotFoundError(
+                f"Missing shader_cache/results.tsv required by nxrt alongside {pack_src}"
+            )
+        _link_or_copy_file(tsv_src, data_dir / "shader_cache" / "results.tsv")
+        staged_files += 1
 
     game_dst = data_dir / "game"
     # Switch 2 layouts: program/1/{exefs,romfs} or .nup-extracted base/{exefs,romfs},
@@ -805,8 +837,12 @@ def _run_xc2n2_switch2_pipeline(
         out_pack = title_dir / "shader_cache.preload.pack"
         out_tsv = title_dir / "shader_cache" / "results.tsv"
         corpus_ver_marker = title_dir / "shader_cache" / ".pack_v7"
-        if out_pack.is_file() and out_tsv.is_file() and corpus_ver_marker.is_file():
-            _log(f"[shaders] Offline shader pack cached: {out_pack} ({out_pack.stat().st_size / (1024**2):.1f} MiB)")
+        cached_shader_count = _nxspack_shader_count(out_pack)
+        if cached_shader_count is not None and out_tsv.is_file() and corpus_ver_marker.is_file():
+            _log(
+                f"[shaders] Offline shader pack cached: {out_pack} "
+                f"({cached_shader_count} shaders, {out_pack.stat().st_size / (1024**2):.1f} MiB)"
+            )
         else:
             harness_dll = PROJECT_ROOT / "tools" / "spirv_harness" / "spirv_harness.dll"
             dotnet_bin = shutil.which("dotnet")
