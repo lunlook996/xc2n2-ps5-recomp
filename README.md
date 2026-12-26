@@ -52,6 +52,15 @@ endorsed by Nintendo, Monolith Soft, or Sony Interactive Entertainment.
   DualSense, AV1 cutscenes (dav1d) + Vorbis movie audio
 - **M5** Shader preload pack, 1440p→4K tuning, `.ffpkg`, Builder release
 
+## Versioning
+
+Test builds are numbered from `port_config.json` (`version`), which drives the
+Builder version string and the AppImage filename
+(`PS5Xc2n2Builder-v<version>-linux-x64.AppImage`). Every engine handed over for
+testing bumps the patch number (0.1.1, 0.1.2, …) — never reissue a changed
+build under the same version. When the filename changes, update
+`local_appimage` in Hub's `local_ports.json` to match.
+
 ## Credits
 
 - **Cloudiny** — PS5 port base (`xc3n2-ps5-recomp` and the ps5-switch-recomp template),
