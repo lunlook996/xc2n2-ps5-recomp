@@ -237,17 +237,72 @@ int main(int argc, char **argv) {
         // (grafted from the XC3 base boot). The ini does not name the data
         // folder; the layout is fixed: <root>/game/program/1/{exefs,romfs}
         // plus <root>/game/dlc, with writable state under the data root.
-        static const char *const kRoots[] = {
+        // Custom data folder, highest priority first:
+        //   1. /app0/xc2n2_data_root.txt marker (written at deploy)
+        //   2. [ps5] data_root in /app0/xc2n2.ini (user-editable)
+        //   3. probe the standard storage roots below
+        std::string custom_root;
+        {
+            auto read_first_line = [](const char *path) {
+                std::string out;
+                if (FILE *fp = std::fopen(path, "r")) {
+                    char buf[512];
+                    if (std::fgets(buf, sizeof(buf), fp)) out = buf;
+                    std::fclose(fp);
+                }
+                while (!out.empty() && (out.back() == '\n' || out.back() == '\r' ||
+                                        out.back() == ' ' || out.back() == '\t'))
+                    out.pop_back();
+                return out;
+            };
+            custom_root = read_first_line("/app0/xc2n2_data_root.txt");
+            if (custom_root.empty() || custom_root[0] != '/') {
+                custom_root.clear();
+                if (FILE *fp = std::fopen("/app0/xc2n2.ini", "r")) {
+                    char buf[512];
+                    bool in_ps5 = false;
+                    while (std::fgets(buf, sizeof(buf), fp)) {
+                        std::string line = buf;
+                        if (!line.empty() && line[0] == '[') in_ps5 = (line.rfind("[ps5]", 0) == 0);
+                        if (!in_ps5) continue;
+                        const size_t eq = line.find('=');
+                        if (eq == std::string::npos) continue;
+                        std::string key = line.substr(0, eq);
+                        while (!key.empty() && (key.back() == ' ' || key.back() == '\t')) key.pop_back();
+                        if (key != "data_root") continue;
+                        std::string val = line.substr(eq + 1);
+                        const size_t b = val.find_first_not_of(" \t");
+                        const size_t e = val.find_last_not_of(" \t\r\n");
+                        if (b != std::string::npos) custom_root = val.substr(b, e - b + 1);
+                        break;
+                    }
+                    std::fclose(fp);
+                }
+            }
+            while (custom_root.size() > 1 && custom_root.back() == '/') custom_root.pop_back();
+            if (!custom_root.empty() && custom_root[0] != '/') custom_root.clear();
+        }
+        static const char *const kProbeRoots[] = {
             "/app0",
             "/mnt/ext1/xc2n2-ps5",
             "/mnt/ext0/xc2n2-ps5",
             "/mnt/usb0/xc2n2-ps5",
             "/data/xc2n2-ps5",
         };
+        std::string kRootsStorage[6];
+        const char *kRoots[6];
+        int n_roots = 0;
+        if (!custom_root.empty()) {
+            kRootsStorage[n_roots] = custom_root;
+            kRoots[n_roots] = kRootsStorage[n_roots].c_str();
+            n_roots++;
+        }
+        for (const char *r : kProbeRoots) kRoots[n_roots++] = r;
         std::string asset_root = "/data/xc2n2-ps5";
         std::string romfs_dir;
         std::string dlc_dir;
-        for (const char *r : kRoots) {
+        for (int ri = 0; ri < n_roots; ri++) {
+            const char *r = kRoots[ri];
             std::string cand1 = std::string(r) + "/game/program/1/exefs";
             std::string cand2 = std::string(r) + "/game/exefs";
             if (file_exists(cand1 + "/main")) {
@@ -272,15 +327,16 @@ int main(int argc, char **argv) {
         }
         const bool is_app0 = (asset_root == "/app0");
         std::string data_root = is_app0 ? std::string("/data/xc2n2-ps5") : asset_root;
-        ::mkdir("/data/xc2n2-ps5", 0777);
-        ::mkdir("/data/xc2n2-ps5/saves", 0777);
-        std::string user_save_dir = "/data/xc2n2-ps5/saves/default";
+        ::mkdir(data_root.c_str(), 0777);
+        ::mkdir((data_root + "/saves").c_str(), 0777);
+        std::string user_save_dir = data_root + "/saves/default";
         {
             (void)sceUserServiceInitialize(nullptr);
             int32_t uid = 0;
             if (sceUserServiceGetInitialUser(&uid) == 0 && uid > 0) {
-                char ubuf[128];
-                std::snprintf(ubuf, sizeof(ubuf), "/data/xc2n2-ps5/saves/user_%08x", static_cast<unsigned>(uid));
+                char ubuf[512];
+                std::snprintf(ubuf, sizeof(ubuf), "%s/saves/user_%08x", data_root.c_str(),
+                              static_cast<unsigned>(uid));
                 user_save_dir = ubuf;
             }
             ::mkdir(user_save_dir.c_str(), 0777);

@@ -510,6 +510,11 @@ def _write_xc2n2_runtime_ini(
         "async_pipeline_threads = 1\n\n"
         "[ps5]\n"
         f"fps_hud_pos = {hud_idx}\n"
+        "# Data folder on the PS5 (game/, shader_cache/, saves/, logs/).\n"
+        "# Edit to any absolute path, e.g. /mnt/ext1/xc2n2-ps5 or /mnt/usb0/my-xc2-data,\n"
+        "# and put the data payload there. The xc2n2_data_root.txt marker beside\n"
+        "# eboot.bin (written at deploy) overrides this. Default below.\n"
+        f"data_root = /data/{DATA_SLUG}\n"
     )
     ini_path.parent.mkdir(parents=True, exist_ok=True)
     ini_path.write_text(ini_text, encoding="utf-8")

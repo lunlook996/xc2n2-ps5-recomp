@@ -210,9 +210,57 @@ extern "C" void xc2n2_ps5_install_sig_handlers(void) {
     }
 }
 
+static bool xc2n2_ps5_root_has_game(const char *r) {
+    char p1[512], p2[512];
+    std::snprintf(p1, sizeof(p1), "%s/game/program/1/exefs/main", r);
+    std::snprintf(p2, sizeof(p2), "%s/game/exefs/main", r);
+    return access(p1, F_OK) == 0 || access(p2, F_OK) == 0;
+}
+
+/* Custom data folder: /app0/xc2n2_data_root.txt marker first, then
+ * [ps5] data_root in /app0/xc2n2.ini. Returns true when a usable
+ * absolute path with the game payload was found. */
+static bool xc2n2_ps5_custom_data_root(char *out, size_t out_size) {
+    char buf[512] = {0};
+    if (FILE *fp = std::fopen("/app0/xc2n2_data_root.txt", "r")) {
+        if (!std::fgets(buf, sizeof(buf), fp)) buf[0] = 0;
+        std::fclose(fp);
+    }
+    if (buf[0] != '/') {
+        buf[0] = 0;
+        if (FILE *fp = std::fopen("/app0/xc2n2.ini", "r")) {
+            char line[512];
+            bool in_ps5 = false;
+            while (std::fgets(line, sizeof(line), fp)) {
+                if (line[0] == '[') in_ps5 = std::strncmp(line, "[ps5]", 5) == 0;
+                if (!in_ps5) continue;
+                char *eq = std::strchr(line, '=');
+                if (!eq) continue;
+                *eq = 0;
+                char *key_end = eq;
+                while (key_end > line && (key_end[-1] == ' ' || key_end[-1] == '\t')) *--key_end = 0;
+                if (std::strcmp(line, "data_root") != 0) continue;
+                char *val = eq + 1;
+                while (*val == ' ' || *val == '\t') val++;
+                std::snprintf(buf, sizeof(buf), "%s", val);
+                break;
+            }
+            std::fclose(fp);
+        }
+    }
+    size_t len = std::strlen(buf);
+    while (len > 1 && (buf[len - 1] == '\n' || buf[len - 1] == '\r' ||
+                       buf[len - 1] == ' ' || buf[len - 1] == '\t' || buf[len - 1] == '/'))
+        buf[--len] = 0;
+    if (buf[0] != '/' || !xc2n2_ps5_root_has_game(buf)) return false;
+    std::snprintf(out, out_size, "%s", buf);
+    return true;
+}
+
 static const char *xc2n2_ps5_resolve_writable_root(void) {
-    static char g_wroot[128] = {0};
+    static char g_wroot[512] = {0};
     if (g_wroot[0]) return g_wroot;
+    if (xc2n2_ps5_custom_data_root(g_wroot, sizeof(g_wroot))) return g_wroot;
     /* All-in-One .ffpkg mounted read-only at /app0 -> writable state lives in /data/xc2n2-ps5 */
     if (access("/app0/game/program/1/exefs/main", F_OK) == 0 ||
         access("/app0/game/exefs/main", F_OK) == 0) {
@@ -263,7 +311,7 @@ static void xc2n2_ps5_early_boot_init(void) {
     const char *wroot = xc2n2_ps5_resolve_writable_root();
     ::mkdir("/data/xc2n2-ps5", 0777);
     ::mkdir(wroot, 0777);
-    char logs_dir[256], ini_path[256], log_path[256], crash_path[256], early_path[256];
+    char logs_dir[640], ini_path[640], log_path[640], crash_path[640], early_path[640];
     std::snprintf(logs_dir, sizeof(logs_dir), "%s/logs", wroot);
     ::mkdir(logs_dir, 0777);
     std::snprintf(ini_path, sizeof(ini_path), "%s/xc2n2.ini", wroot);

@@ -277,3 +277,17 @@ def test_cli_shader_cache_markers_bumped_for_dlc_cmp_zlib() -> None:
     cli_py = (Path(__file__).resolve().parent.parent / "builder" / "cli.py").read_text(encoding="utf-8")
     assert '".pack_v7"' in cli_py
     assert '".corpus_v4"' in cli_py
+
+
+def test_custom_data_root_ini_and_marker(tmp_path: Path) -> None:
+    from builder.cli import _write_xc2n2_runtime_ini
+
+    ini = _write_xc2n2_runtime_ini(tmp_path / "xc2n2.ini").read_text(encoding="utf-8")
+    assert "[ps5]" in ini
+    assert "data_root = /data/xc2n2-ps5" in ini
+    root = Path(__file__).resolve().parent.parent
+    boot_cpp = (root / "xc2" / "src" / "xc2_boot.cpp").read_text(encoding="utf-8")
+    stubs = (root / "ps5" / "xc2n2_stubs_ps5.cpp").read_text(encoding="utf-8")
+    for src in (boot_cpp, stubs):
+        assert "/app0/xc2n2_data_root.txt" in src
+        assert '"data_root"' in src
