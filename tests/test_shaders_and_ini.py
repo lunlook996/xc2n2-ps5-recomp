@@ -143,11 +143,6 @@ def test_radv_perftest_omits_gewave32() -> None:
     assert 'setenv("RADV_PERFTEST", "cswave32,pswave32,gewave32"' not in stubs
 
 
-@pytest.mark.xfail(
-    reason="M3: PS5 boot-path merge (skip_fs data_root, [xc2n2] render wiring, 4K DMEM trim) "
-    "still to graft from the XC3 base boot into xc2_boot.cpp",
-    strict=True,
-)
 def test_boot_prefers_writable_skip_fs_and_oneshot_sync() -> None:
     root = Path(__file__).resolve().parent.parent
     boot_cpp = (root / "xc2" / "src" / "xc2_boot.cpp").read_text(encoding="utf-8")

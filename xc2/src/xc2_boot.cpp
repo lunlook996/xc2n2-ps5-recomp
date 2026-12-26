@@ -12,6 +12,12 @@
 //
 //   xc2_boot --exefs DIR [--link host|rtld] [--max-seconds N] [--log FILE]
 #include <windows.h>
+#ifdef __PROSPERO__
+#include <sys/stat.h>
+#include <unistd.h>
+extern "C" int32_t sceUserServiceInitialize(const void *params);
+extern "C" int32_t sceUserServiceGetInitialUser(int32_t *user_id);
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -225,7 +231,88 @@ int main(int argc, char **argv) {
         else if (arg("--programs")) programs_file = argv[++i];
         else die("usage: xc2_boot --exefs DIR [--link host|rtld] [--gfx window|headless] [--prepare-shaders] [--log FILE]");
     }
-    if (!prepare_only && exefs.empty()) die("--exefs is required: point it at the ExeFS you dumped from your own copy");
+    if (!prepare_only && exefs.empty()) {
+#ifdef __PROSPERO__
+        // PS5 launch has no argv: find the deployed data payload ourselves
+        // (grafted from the XC3 base boot). The ini does not name the data
+        // folder; the layout is fixed: <root>/game/program/1/{exefs,romfs}
+        // plus <root>/game/dlc, with writable state under the data root.
+        static const char *const kRoots[] = {
+            "/app0",
+            "/mnt/ext1/xc2n2-ps5",
+            "/mnt/ext0/xc2n2-ps5",
+            "/mnt/usb0/xc2n2-ps5",
+            "/data/xc2n2-ps5",
+        };
+        std::string asset_root = "/data/xc2n2-ps5";
+        std::string romfs_dir;
+        std::string dlc_dir;
+        for (const char *r : kRoots) {
+            std::string cand1 = std::string(r) + "/game/program/1/exefs";
+            std::string cand2 = std::string(r) + "/game/exefs";
+            if (file_exists(cand1 + "/main")) {
+                asset_root = r;
+                exefs = cand1;
+                romfs_dir = std::string(r) + "/game/program/1/romfs";
+                dlc_dir = std::string(r) + "/game/dlc";
+                break;
+            }
+            if (file_exists(cand2 + "/main")) {
+                asset_root = r;
+                exefs = cand2;
+                romfs_dir = std::string(r) + "/game/romfs";
+                dlc_dir = std::string(r) + "/game/dlc";
+                break;
+            }
+        }
+        if (exefs.empty()) {
+            exefs = asset_root + "/game/program/1/exefs";
+            romfs_dir = asset_root + "/game/program/1/romfs";
+            dlc_dir = asset_root + "/game/dlc";
+        }
+        const bool is_app0 = (asset_root == "/app0");
+        std::string data_root = is_app0 ? std::string("/data/xc2n2-ps5") : asset_root;
+        ::mkdir("/data/xc2n2-ps5", 0777);
+        ::mkdir("/data/xc2n2-ps5/saves", 0777);
+        std::string user_save_dir = "/data/xc2n2-ps5/saves/default";
+        {
+            (void)sceUserServiceInitialize(nullptr);
+            int32_t uid = 0;
+            if (sceUserServiceGetInitialUser(&uid) == 0 && uid > 0) {
+                char ubuf[128];
+                std::snprintf(ubuf, sizeof(ubuf), "/data/xc2n2-ps5/saves/user_%08x", static_cast<unsigned>(uid));
+                user_save_dir = ubuf;
+            }
+            ::mkdir(user_save_dir.c_str(), 0777);
+        }
+        ::mkdir(data_root.c_str(), 0777);
+        ::mkdir((data_root + "/logs").c_str(), 0777);
+        ::mkdir((data_root + "/shader_cache").c_str(), 0777);
+        if (!is_app0 && !romfs_dir.empty()) ::mkdir(romfs_dir.c_str(), 0777);
+        ::unlink((data_root + "/exit.flag").c_str());
+        ::chdir(data_root.c_str());
+        std::string shader_cache_dir = (is_app0 && file_exists("/app0/shader_cache.preload.pack"))
+            ? std::string("/app0/shader_cache")
+            : (data_root + "/shader_cache");
+        std::string skip_fs_path = file_exists(data_root + "/skip_fs.txt")
+            ? (data_root + "/skip_fs.txt")
+            : ((is_app0 && file_exists("/app0/skip_fs.txt"))
+                ? std::string("/app0/skip_fs.txt")
+                : (data_root + "/skip_fs.txt"));
+        setenv("NXRT_FS_ROMFS", romfs_dir.c_str(), 0);
+        setenv("NXRT_AOC_DIR", dlc_dir.c_str(), 0);
+        setenv("NXRT_FS_SAVE_DIR", user_save_dir.c_str(), 0);
+        setenv("NXRT_NVN_SHADER_CACHE", shader_cache_dir.c_str(), 0);
+        setenv("NXRT_NVN_DUMP_MISSING", (data_root + "/dump_missing").c_str(), 0);
+        setenv("NXRT_NVN_PIPELINE_CACHE", (data_root + "/pipeline_cache.bin").c_str(), 0);
+        setenv("NXRT_NVN_SKIP_FS_FILE", skip_fs_path.c_str(), 0);
+        setenv("NXRT_NVN_GPL", "false", 0);
+        setenv("NXRT_NVN_ASYNC_PIPELINE_THREADS", "1", 0);
+        setenv("NXRT_HID_ALL_LIFOS", "1", 0);
+#else
+        die("--exefs is required: point it at the ExeFS you dumped from your own copy");
+#endif
+    }
     if (!exefs.empty() && exefs.back() == '\\') exefs.pop_back();
 
     // The game boundary: the core facts plus the factory bindings above, so play mode's binding engine has something to
@@ -235,6 +322,43 @@ int main(int argc, char **argv) {
     nxrt::InitOptions opt;
     opt.log_path = logp;
     if (!nxrt::init(opt)) die("runtime start-up failed (address-space layout)");
+#ifdef __PROSPERO__
+    {
+        NXLOG_I("xc2n2", "PS5 boot paths: exefs=%s romfs=%s aoc=%s",
+                exefs.c_str(),
+                std::getenv("NXRT_FS_ROMFS") ? std::getenv("NXRT_FS_ROMFS") : "",
+                std::getenv("NXRT_AOC_DIR") ? std::getenv("NXRT_AOC_DIR") : "");
+        // Wire [xc2n2] render/output (default 2560x1440) into [am] resolution
+        // before play::load() so Builder/menu resolution presets take effect.
+        std::string ps5_res = nxrt::config_get_str("am", "resolution", "");
+        if (ps5_res.find_first_of("xX") == std::string::npos) {
+            ps5_res = nxrt::config_get_str("xc2n2", "render", "");
+            if (ps5_res.empty()) ps5_res = nxrt::config_get_str("xc2n2", "output", "");
+            if (ps5_res.find_first_of("xX") == std::string::npos) ps5_res = "2560x1440";
+            nxrt::config_set("am", "resolution", ps5_res.c_str());
+            NXLOG_I("xc2n2", "PS5 resolution: [am] resolution = %s (from [xc2n2] render)", ps5_res.c_str());
+        }
+        // PS5 4K DMEM trim: 4K output needs extra RADV VRAM; cap guest
+        // app_memory_mb / tex_prep_mb in 4K, defaults otherwise (XC3 base).
+        const bool ps5_is_4k = (ps5_res.find("2160") != std::string::npos || ps5_res.find("3840") != std::string::npos);
+        const int64_t cur_app_mb = nxrt::config_get_int("memory", "app_memory_mb", 0);
+        const int64_t cur_tex_prep_mb = nxrt::config_get_int("nvn", "tex_prep_mb", 0);
+        if (ps5_is_4k) {
+            const int64_t cap_4k = (cur_app_mb > 0 && cur_app_mb < 7680) ? cur_app_mb : 7680;
+            const int64_t cap_tp = (cur_tex_prep_mb > 0 && cur_tex_prep_mb < 16) ? cur_tex_prep_mb : 16;
+            char mb_buf[32], tp_buf[32];
+            std::snprintf(mb_buf, sizeof(mb_buf), "%lld", static_cast<long long>(cap_4k));
+            std::snprintf(tp_buf, sizeof(tp_buf), "%lld", static_cast<long long>(cap_tp));
+            nxrt::config_set("memory", "app_memory_mb", mb_buf);
+            nxrt::config_set("nvn", "tex_prep_mb", tp_buf);
+            NXLOG_I("xc2n2", "PS5 4K DMEM trim: [memory] app_memory_mb = %lld MiB, tex_prep_mb = %lld",
+                    static_cast<long long>(cap_4k), static_cast<long long>(cap_tp));
+        } else {
+            if (cur_app_mb <= 0) nxrt::config_set("memory", "app_memory_mb", "8192");
+            if (cur_tex_prep_mb <= 0) nxrt::config_set("nvn", "tex_prep_mb", "32");
+        }
+    }
+#endif
     // Load play settings BEFORE creating the window, Vulkan device/renderer and NVN back end (nxrt/play.h start-up order),
     // so controls.ini's HDR, low latency, keep_aspect, ASTC quality and windowed size all take effect at boot.
     nxrt::play::load();
