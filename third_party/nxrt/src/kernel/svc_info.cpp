@@ -23,8 +23,16 @@ constexpr uint32_t kInvalidCombination = 0xE801;   // kernel result 116 (Invalid
 constexpr uint64_t kCoreMaskAppSwitch2 = 0x3f;                  // Switch 2: cores 0..5 (Pokopia NPDM ThreadInfo cores 0-5)
 constexpr uint64_t kCoreMaskApp = 0x7;                          // nxrt: cores 0..2, the three application cores
 constexpr uint64_t kPriorityMaskApp = 0x0FFFFFFFF0000000ull;    // nxrt: bits 28..59 = HOS priorities 0x1C..0x3B (kernel.h: applications 28..59)
+#ifdef __PROSPERO__
+// Boot 4 (2026-12-26): with the full span below, the sdk picked 0x7d95099000 for the time:u shared memory and the
+// host could not map there (PS5 VA windows), leaving a null deref. Report the VAMM window the PS5 backend
+// reserves up front ([0x2800000000, 0x4000000000), xc2n2_memory_ps5.cpp) so random picks land somewhere mappable.
+constexpr uint64_t kAslrRegionAddress = 0x2800000000ull;
+constexpr uint64_t kAslrRegionSize = 0x1800000000ull;
+#else
 constexpr uint64_t kAslrRegionAddress = 0x0008000000ull;       // chosen value (Switchbrew: no value given)
 constexpr uint64_t kAslrRegionSize = 0x7FF8000000ull;           // chosen value (Switchbrew: no value given)
+#endif
 constexpr uint64_t kTotalMemorySwitch2 = 0x2A0000000ull;        // Switch 2 application: 10.5 GiB (nxrt choice; Pokopia alone pools ~8 GiB)
 constexpr uint64_t kTotalMemoryAvailable = 0xCD500000ull;       // chosen value: ~3.2 GiB, like an application ([memory] app_memory_mb overrides)
 constexpr uint64_t kUsedMemoryOverhead = 0x4000000ull;          // chosen value: 64 MiB added to the heap size for "used"

@@ -152,3 +152,8 @@ def test_map_region_accepts_whole_aslr_span():
     src = (Path(__file__).resolve().parents[1] / "third_party/nxrt/src/kernel/svc_memory.cpp").read_text()
     assert "within(addr, size, kMapRegionBase, kMapRegionSize)" in src
     assert "0x7d95099000" in src  # boot 3 time:u shared-memory address
+
+
+def test_ps5_aslr_region_is_vamm_window():
+    src = (Path(__file__).resolve().parents[1] / "third_party/nxrt/src/kernel/svc_info.cpp").read_text()
+    assert "kAslrRegionAddress = 0x2800000000ull" in src
