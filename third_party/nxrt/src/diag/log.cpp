@@ -227,7 +227,11 @@ void logv(LogLevel l, const char* tag, const char* fmt, va_list ap) {
     if (g_file) {
         std::fwrite(line.data(), 1, line.size(), g_file);
         std::fputc('\n', g_file);
+        #ifdef __PROSPERO__
+        if (true) {  // boot 12: flush every line; guest crash loses buffered tail
+#else
         if (li <= static_cast<int>(LogLevel::Warn) || ++g_since_flush >= kFlushEvery) {
+#endif
             std::fflush(g_file);
             g_since_flush = 0;
         }
