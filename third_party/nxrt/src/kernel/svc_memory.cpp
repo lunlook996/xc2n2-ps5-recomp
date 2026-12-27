@@ -879,13 +879,7 @@ void map_physical_memory(::Ctx* c) {
             it = g_phys.emplace(g, uint16_t{0}).first;
         }
         const uint16_t add = static_cast<uint16_t>(want & ~it->second);
-        os::MemoryInfo adopt_mi{};
-        if (add && it->second == 0 && os::vm_query(g, &adopt_mi) && adopt_mi.state == os::kMemCommit) {  // boot 15 dump; boot 16: only committed
-            const auto* bytes = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(g));
-            unsigned nonzero = 0; for (int i = 0; i < 4096; ++i) nonzero += bytes[i] != 0;
-            NXLOG_W(kTag, "MapPhysicalMemory adopt granule %llx: first page nonzero=%u head=%02x %02x %02x %02x %02x %02x %02x %02x",
-                    U(g), nonzero, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]);
-        }
+        if (add && it->second == 0) NXLOG_W(kTag, "MapPhysicalMemory adopt granule %llx (boot 18: page not CPU-readable, no dump)", U(g));
         if (add) mem::ww::forget(g, kGranule, false);   // tracked copies of these pages (nvn pool mirrors) are stale from here
         for (uint64_t i = 0; i < kGranulePages; ++i) {
             if (!(add & (1u << i))) continue;
