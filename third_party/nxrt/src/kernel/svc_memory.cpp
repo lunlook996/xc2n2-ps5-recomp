@@ -262,6 +262,7 @@ bool alias_alloc(uint64_t addr, uint64_t size) {
             return true;
         }
         NXLOG_E(kTag, "alias_alloc 0x%llx (+0x%llx): base=0x%llx commit failed", (unsigned long long)addr, (unsigned long long)size, (unsigned long long)base);
+        log_flush();  // boot 11: guest-side crash loses buffered lines
         mem::release_fixed(base);
         return false;
     }

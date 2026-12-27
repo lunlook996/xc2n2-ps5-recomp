@@ -99,6 +99,7 @@ bool map_dmem_fixed(uint64_t va, int64_t phys, Prot p) {
         NXLOG_E(kTag, "sceKernelMapDirectMemory va=0x%llx phys=0x%llx prot=0x%x rc=0x%x got=%p",
                 (unsigned long long)va, (unsigned long long)phys,
                 static_cast<unsigned>(ps5_prot(p)), static_cast<unsigned>(rc), addr);
+        nxrt::log_flush();
         return false;
     }
     return true;
