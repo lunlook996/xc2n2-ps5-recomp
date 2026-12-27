@@ -807,7 +807,9 @@ void map_physical_memory(::Ctx* c) {
         auto it = g_phys.find(g);
         const uint16_t add = static_cast<uint16_t>(want & ~(it == g_phys.end() ? 0 : it->second));
         if (!add) continue;
-        bool ok = it != g_phys.end() || granule_free(g);
+        os::MemoryInfo gmi{};
+        const bool host_committed = os::vm_query(g, &gmi) && gmi.state == os::kMemCommit;
+        bool ok = it != g_phys.end() || granule_free(g) || host_committed;  // boot 17: adopt
         uint64_t busy_page = g;
         for (uint64_t i = 0; ok && i < kGranulePages; ++i) {
             const uint64_t page = g + i * mem::kPage;
