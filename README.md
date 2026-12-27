@@ -35,6 +35,8 @@ ShadowMountPlus All-in-One `.ffpkg` (UFS2) packaging.
 - **Scenario:** `nxrt_switch2` · **Engine profile:** `monolith_bf`
 - **License:** GPL-3.0-or-later (see `LICENSE`, `NOTICE`, `CREDITS.md`)
 
+**Building:** see [docs/BUILDING.md](docs/BUILDING.md) (builder package + from source).
+
 ## Legal Notice
 
 This repository contains only open-source adaptation code, build tooling, and

@@ -34,6 +34,8 @@ DualSense 按键提示，以及 ShadowMountPlus All-in-One `.ffpkg`（UFS2）打
 - **Scenario：** `nxrt_switch2` · **Engine profile：** `monolith_bf`
 - **许可证：** GPL-3.0-or-later（见 `LICENSE`、`NOTICE`、`CREDITS.md`）
 
+**构建说明：** 见 [docs/BUILDING.md](docs/BUILDING.md)（成品包 + 源码构建）。
+
 ## 法律声明
 
 本仓库仅包含开源适配代码、构建工具和文档。**不包含任何受版权保护的游戏文件、
