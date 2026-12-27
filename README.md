@@ -2,13 +2,27 @@
 
 English | [简体中文](README.zh-CN.md)
 
-> **Status: M1 scaffold (2026-12-24). Not playable yet.** This repository was derived
+> **Status: work in progress — boots into the game on real PS5 hardware
+> (2026-12-27), not yet playable.** 30 FPS, 4K swapchain, audio and controller
+> input working; UI / title / settings / battle HUD render correctly, but the
+> 3D scene is still black while missing shaders collected at runtime
+> (`dump_missing`, ~1,800 programs) are being merged into the shader pack.
+> AV1 cutscenes are not connected yet. This repository was derived
 > from Cloudiny's `xc3n2-ps5-recomp` (PS5 base: `nxrt` runtime, `ps5/` platform layer,
 > Builder/ffpkg template) with the core game layer of weile10000's `xc2-ns2-recomp`
 > (Xenoblade Chronicles 2 – Nintendo Switch 2 Edition, retail 3.0.1) grafted in.
 > PC enhancement features (nav overlay, party switch, wardrobe, voice subtitles, PBR,
-> freecam, …) are intentionally cut for v1. See the port plan and M0 interface audit
-> in the parent project notes.
+> freecam, …) are intentionally cut for v1.
+>
+> **Current state (2026-12-27, firmware 5.50 test unit):**
+> - ✅ Boots into the game; all 7 modules initialize; 30 FPS, 4K swapchain
+> - ✅ Audio and DualSense input working; zh-Hans language support in Builder
+> - ✅ UI, title screen, settings and battle HUD render normally
+> - 🔧 3D scene (characters + background) black: main-scene shaders missing
+>   from the preload pack; runtime `dump_missing` collection + merge in progress
+> - 🔧 AV1/Vorbis cutscenes not connected yet (dav1d planned)
+> - ⚠️ Experimental: expect crashes and missing effects; not a release build
+
 
 Native **PlayStation 5 (`x86_64-sie-ps5`)** static recompilation port of
 **Xenoblade Chronicles 2 – Nintendo Switch 2 Edition (`v3.0.1`)**, powered by the
@@ -47,11 +61,12 @@ endorsed by Nintendo, Monolith Soft, or Sony Interactive Entertainment.
 ## Milestones
 
 - **M0** Interface audit — done (route: XC3 base + XC2 core game layer)
-- **M1** Scaffold repo, template tests green, Builder check — in progress
-- **M2** Lift 3.0.1 ExeFS (7 modules) to C++ and compile for `x86_64-sie-ps5`
-- **M3** Link signed `eboot.bin`, first boot log / title screen on real PS5
+- **M1** Scaffold repo, template tests green, Builder check — done
+- **M2** Lift 3.0.1 ExeFS (7 modules) to C++ and compile for `x86_64-sie-ps5` — done
+- **M3** Link signed `eboot.bin`, first boot on real PS5 — done (boots into game, 30 FPS)
 - **M4** Playable: title → new game → opening battle → Goldmouth; audio, saves,
-  DualSense, AV1 cutscenes (dav1d) + Vorbis movie audio
+  DualSense, AV1 cutscenes (dav1d) + Vorbis movie audio — in progress
+  (3D scene shader completion under way)
 - **M5** Shader preload pack, 1440p→4K tuning, `.ffpkg`, Builder release
 
 ## Versioning

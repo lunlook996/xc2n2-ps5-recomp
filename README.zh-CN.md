@@ -2,15 +2,26 @@
 
 [English](README.md) | 简体中文
 
-> **状态（2026-12-27）：已能在 PS5 实机进入游戏。** 30 FPS、4K swapchain，
-> 音频与手柄输入正常，UI / 标题 / 设置 / 战斗 HUD 正常显示；3D 场景仍为黑屏，
-> 正在通过运行时收集缺失 shader（dump_missing）合并进 shader 包解决。
+> **状态：修复中 — 已能在 PS5 实机进入游戏（2026-12-27），尚不可玩。**
+> 30 FPS、4K swapchain，音频与手柄输入正常；UI / 标题 / 设置 / 战斗 HUD
+> 显示正常，但 3D 场景仍为黑屏，正在把运行时收集的缺失 shader
+> （`dump_missing`，约 1,800 个程序）合并进 shader 包。
 > AV1 过场动画尚未接入。本仓库源自 Cloudiny 的 `xc3n2-ps5-recomp`
 > （PS5 基础层：`nxrt` 运行时、`ps5/` 平台层、Builder/ffpkg 模板），
 > 并嫁接了 weile10000 的 `xc2-ns2-recomp` 核心游戏层
 > （《异度之刃2 – Nintendo Switch 2 Edition》，零售版 3.0.1）。
 > PC 增强功能（导航浮层、队伍切换、衣柜、语音字幕、PBR、自由视角等）
 > 在 v1 中有意裁剪。
+>
+> **当前状况（2026-12-27，固件 5.50 测试机）：**
+> - ✅ 已进入游戏；7 个模块全部初始化；30 FPS、4K swapchain
+> - ✅ 音频与 DualSense 输入正常；Builder 已支持简体中文（zh-Hans）
+> - ✅ UI、标题画面、设置、战斗 HUD 显示正常
+> - 🔧 3D 场景（人物+背景）黑屏：主场景 shader 未进预载包，
+>   运行时 `dump_missing` 收集+合并进行中
+> - 🔧 AV1/Vorbis 过场动画尚未接入（计划 dav1d）
+> - ⚠️ 实验阶段：可能崩溃、缺特效，不是正式发布版
+
 
 **PlayStation 5（`x86_64-sie-ps5`）** 原生静态重编译移植的
 **《异度之刃2 – Nintendo Switch 2 Edition（`v3.0.1`）》**，
