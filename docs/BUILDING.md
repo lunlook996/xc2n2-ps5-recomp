@@ -36,7 +36,32 @@
   `shader_cache/results.tsv`、`programs.bin` 三件套缺一不可。
 - launcher 使用 eboot + ini，`data_root` 可自定义路径。
 
-## 方式二：源码构建 / Build from source
+## 方式二：借用 PS5RecompHub 环境（Windows 可选）/ Via PS5RecompHub (optional, Windows)
+
+本项目暂未上架 Cloudiny 的 PS5RecompHub 目录，在 Hub 里选不到 XC2；
+但已经装了 Hub 的用户可以借用它准备好的 WSL2 + ps5-kit 环境：
+
+1. 从 [Cloudiny/ps5-recomp-windows Releases](https://github.com/Cloudiny/ps5-recomp-windows/releases)
+   下载并安装 PS5RecompHub，按其说明启用 WSL2 并完成首次初始化
+   （Hub 会导入共享的 `PS5RecompHub-v2` Ubuntu 24.04 发行版与 `ps5-kit-v1`，
+   不影响你现有的 WSL）。
+2. 从本仓库 [Releases](https://github.com/lunlook996/xc2n2-ps5-recomp/releases)
+   下载 Builder 包并校验 SHA-256；Windows ZIP 解压后双击 exe 即可，
+   它会复用已就绪的 WSL2 环境（或导入自己的私有发行版），后续步骤同方式一。
+3. 源码构建用户也可以直接在 Hub 的 WSL2 发行版里 clone 本仓库，
+   按方式三的命令构建，省去手动配 SDK 的步骤。
+
+注意：Hub 只是可选的环境来源，不是必需品；没装 Hub 的用户用方式一即可，
+不要在 Hub 目录里找 XC2 条目（暂未收录）。
+
+Optional: this port is not listed in Cloudiny's PS5RecompHub catalog yet,
+so you cannot select it inside the Hub. If you already have the Hub
+installed, you may reuse its WSL2 + ps5-kit environment: install the Hub
+from the link above, then run our Builder package (or clone this repo
+inside the Hub's WSL2 distro) as described in the other methods.
+The Hub is not required.
+
+## 方式三：源码构建 / Build from source
 
 环境：Linux（或 Windows + WSL2 Ubuntu 24.04）、Python 3、.NET 10
 （shader harness）、PS5 homebrew SDK（见 [PS5_SDK_SETUP.md](PS5_SDK_SETUP.md)）。
