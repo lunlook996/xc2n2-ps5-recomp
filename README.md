@@ -80,12 +80,6 @@ builds — just overwrite the file. Individual test builds are distinguished
 by their SHA-256 and delivery date/commit, recorded with each handover.
 Numbered versions start when the port is published.
 
-## Contributors
-
-- **Lock lina** — PS5 port development, on-hardware debugging, and Builder.
-- **jack (lunlook996)** — project publishing and coordination.
-- **Caicai (Muse)** — Jack's AI secretary; crash analysis, shader-pack research, and documentation.
-
 ## Credits
 
 - **Cloudiny** — PS5 port base (`xc3n2-ps5-recomp` and the ps5-switch-recomp template),
