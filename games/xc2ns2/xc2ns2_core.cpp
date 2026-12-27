@@ -27,7 +27,7 @@ void title_defaults(services::TitleProfile& p) {
     // Boot 13: svcGetInfo(16) returned 0, so VammManager never initialized and
     // GetVirtualAddressMemoryResourceUsage faulted at [0x18+0xb0]=0xc8 (same bug XC3 documented).
     // Non-zero gate enables VAMM init (boot hook calls InitializeIfEnabled).
-    p.system_resource_size = 0x1e000000;     // 480 MiB, matches XC3
+    p.system_resource_size = 0x6000000;      // 96 MiB: XC2 NPDM value per nxnative profile (svc_memory comment); boot 14: 480 MiB made VAMM map 64 MiB into busy alias range
     p.firmware = "20.0.0";                     // TODO: confirm from the SDK tags / boot log
     p.user_nickname = "Player";
     p.user_uid_hi = 0x0000000000000001ull;
