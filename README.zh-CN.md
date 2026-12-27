@@ -76,6 +76,12 @@ dump、解密密钥、提升后的游戏代码、翻译后的 shader 缓存、`e
 直接覆盖文件即可。各测试构建以其 SHA-256 和交付日期/commit 区分，
 随每次交付记录。编号版本自移植正式发布时开始。
 
+## 创作者
+
+- **Lock lina** — PS5 移植开发、真机调试与构建器。
+- **jack（lunlook996）** — 项目发布与协调。
+- **菜菜（Muse）** — Jack哥的 AI 秘书，参与崩溃分析、shader 方案研究与文档维护。
+
 ## 致谢
 
 - **Cloudiny** — PS5 移植基础（`xc3n2-ps5-recomp` 与 ps5-switch-recomp 模板）、
@@ -84,5 +90,6 @@ dump、解密密钥、提升后的游戏代码、翻译后的 shader 缓存、`e
   必须保留。
 - **weile10000** — `xc2-ns2-recomp` 上游（XC2 Switch 2 版 PC 重编译、
   核心游戏层、sites、配置）。
+- 特别感谢 Cloudiny 与 weile10000 两位先行项目作者：没有这两个先行项目，就没有这次移植。
 - 上游 `nxrecomp` / `nxrt` / `fefw-recomp`、Mesa RADV、Ryujinx shader 翻译器，
   以及 `CREDITS.md` 和 `THIRD_PARTY_NOTICES.md` 中列出的其他组件。
