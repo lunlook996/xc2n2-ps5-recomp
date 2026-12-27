@@ -67,6 +67,44 @@ XLATE_BIN = PROJECT_ROOT / "build" / "xlate" / XLATE_BIN_NAME
 VULKAN_EBOOT = PROJECT_ROOT / "out" / f"{TITLE_ID}-vulkan" / "eboot.bin"
 
 
+def _write_programs_bin(unique_tsv: Path, out_path: Path) -> int:
+    """Write MPRPRG01 program list (vs,fs,gs u64 hash triples) for shader prepare.
+
+    Pairing is unknown offline, so pair each fragment shader with the first
+    vertex shader: prepare only prewarms pipeline-library parts per shader,
+    and a wrong pairing still warms both parts. Missing file = prepare skipped
+    (boot 19), which is harmless but loses prewarm.
+    """
+    import struct as _struct
+    vs: list[int] = []
+    fs: list[int] = []
+    try:
+        lines = unique_tsv.read_text(encoding="utf-8", errors="replace").splitlines()[1:]
+    except OSError:
+        return 0
+    for ln in lines:
+        parts = ln.split("\t")
+        if len(parts) < 2:
+            continue
+        try:
+            h = int(parts[0], 16)
+        except ValueError:
+            continue
+        if parts[1] == "vs":
+            vs.append(h)
+        elif parts[1] == "ps":
+            fs.append(h)
+    if not vs or not fs:
+        return 0
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("wb") as f:
+        f.write(b"MPRPRG01" + _struct.pack("<II", len(fs), 0))
+        for fh in fs:
+            f.write(_struct.pack("<QQQ", vs[0], fh, 0))
+    _log(f"[shaders] Wrote programs.bin: {len(fs)} programs -> {out_path}")
+    return len(fs)
+
+
 def is_appimage_mode() -> bool:
     """Return True when running inside the packaged AppImage."""
     return bool(env_get("APPIMAGE_ROOT"))
@@ -612,6 +650,10 @@ def _stage_xc2n2_loose_data_dir(
             )
         _link_or_copy_file(tsv_src, data_dir / "shader_cache" / "results.tsv")
         staged_files += 1
+        prog_src = title_dir / "programs.bin"
+        if prog_src.is_file():
+            _link_or_copy_file(prog_src, data_dir / "programs.bin")
+            staged_files += 1
 
     game_dst = data_dir / "game"
     # Switch 2 layouts: program/1/{exefs,romfs} or .nup-extracted base/{exefs,romfs},
@@ -845,7 +887,7 @@ def _run_xc2n2_switch2_pipeline(
     if include_shaders:
         out_pack = title_dir / "shader_cache.preload.pack"
         out_tsv = title_dir / "shader_cache" / "results.tsv"
-        corpus_ver_marker = title_dir / "shader_cache" / ".pack_v7"
+        corpus_ver_marker = title_dir / "shader_cache" / ".pack_v8"
         cached_shader_count = _nxspack_shader_count(out_pack)
         if cached_shader_count is not None and out_tsv.is_file() and corpus_ver_marker.is_file():
             _log(
@@ -864,7 +906,7 @@ def _run_xc2n2_switch2_pipeline(
                 )
             corpus_dir = sub_cwd / "shader_corpus"
             cache_dir = sub_cwd / "shader_cache"
-            if not (corpus_dir / ".corpus_v4").is_file():
+            if not (corpus_dir / ".corpus_v5").is_file():
                 if corpus_dir.exists():
                     shutil.rmtree(corpus_dir)
                 if cache_dir.exists():
@@ -886,7 +928,7 @@ def _run_xc2n2_switch2_pipeline(
                     env=lift_env,
                     log_cb=log_cb,
                 )
-                (corpus_dir / ".corpus_v4").write_text("v4\n", encoding="utf-8")
+                (corpus_dir / ".corpus_v5").write_text("v5\n", encoding="utf-8")
             if not (cache_dir / "results.tsv").is_file():
                 _log(f"[shaders] Translating Ampere shaders -> SPIR-V ({worker_jobs} jobs)...")
                 _run_logged(
@@ -927,7 +969,8 @@ def _run_xc2n2_switch2_pipeline(
             )
             out_tsv.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(cache_dir / "results.tsv", out_tsv)
-            corpus_ver_marker.write_text("v7\n", encoding="utf-8")
+            _write_programs_bin(corpus_dir / "unique.tsv", title_dir / "programs.bin")
+            corpus_ver_marker.write_text("v8\n", encoding="utf-8")
 
     # 4. Generate 4K BC7 artwork (single-cover-only)
     generate_port_artwork(title_dir / "sce_sys", options=artwork_options)

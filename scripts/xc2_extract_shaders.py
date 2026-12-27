@@ -403,10 +403,12 @@ def extract_shaders(game_dir: Path, out_dir: Path, jobs: int = 8) -> int:
 
     work_jobs: list[tuple[str, str, list[str], str]] = []
     out_str = str(out_dir)
-    std_exts = (".wishp", ".pck", ".wismt", ".wimdo", ".wiefxa", ".wipac")
+    # Boot 19: only 3543 shaders packed, 1796 unique missing at runtime. Scan EVERY
+    # archive entry (embedded HCPS/NDSR/xbc1 can hide in any container), not just
+    # known shader extensions.
     for arh, ard in arch_list:
         m = parse_arh(arh)
-        std_names = sorted(n for n in m if n.endswith(std_exts))
+        std_names = sorted(n for n in m if not n.endswith(".wismda"))
         wismda_names = sorted(n for n in m if n.endswith(".wismda"))
         for i in range(0, len(std_names), 250):
             work_jobs.append((arh, ard, std_names[i : i + 250], out_str))
