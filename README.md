@@ -16,7 +16,7 @@ English | [简体中文](README.zh-CN.md)
 >
 > **Current state (2026-12-27, firmware 5.50 test unit):**
 > - ✅ Boots into the game; all 7 modules initialize; 30 FPS, 4K swapchain
-> - ✅ Audio and DualSense input working; zh-Hans language support in Builder
+> - ✅ Audio and DualSense input working
 > - ✅ UI, title screen, settings and battle HUD render normally
 > - 🔧 3D scene (characters + background) black: main-scene shaders missing
 >   from the preload pack; runtime `dump_missing` collection + merge in progress
