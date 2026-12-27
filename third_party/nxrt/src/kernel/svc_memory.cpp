@@ -877,7 +877,8 @@ void map_physical_memory(::Ctx* c) {
             it = g_phys.emplace(g, uint16_t{0}).first;
         }
         const uint16_t add = static_cast<uint16_t>(want & ~it->second);
-        if (add && it->second == 0) {  // boot 15: dump adopted committed page head to identify it
+        os::MemoryInfo adopt_mi{};
+        if (add && it->second == 0 && os::vm_query(g, &adopt_mi) && adopt_mi.state == os::kMemCommit) {  // boot 15 dump; boot 16: only committed
             const auto* bytes = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(g));
             unsigned nonzero = 0; for (int i = 0; i < 4096; ++i) nonzero += bytes[i] != 0;
             NXLOG_W(kTag, "MapPhysicalMemory adopt granule %llx: first page nonzero=%u head=%02x %02x %02x %02x %02x %02x %02x %02x",
