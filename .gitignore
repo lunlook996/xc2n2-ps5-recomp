@@ -53,3 +53,9 @@ docs/superpowers/
 *.md~
 *.tmp
 
+
+# Runtime-collected shader data (game-derived, local only)
+dump_missing/
+programs.bin
+shader_cache/
+*.pack
