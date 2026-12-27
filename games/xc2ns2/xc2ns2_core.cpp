@@ -24,7 +24,10 @@ void title_defaults(services::TitleProfile& p) {
     p.main_thread_stack = 0x100000;
     p.main_thread_priority = 44;
     p.main_thread_core = 0;
-    p.system_resource_size = 0;
+    // Boot 13: svcGetInfo(16) returned 0, so VammManager never initialized and
+    // GetVirtualAddressMemoryResourceUsage faulted at [0x18+0xb0]=0xc8 (same bug XC3 documented).
+    // Non-zero gate enables VAMM init (boot hook calls InitializeIfEnabled).
+    p.system_resource_size = 0x1e000000;     // 480 MiB, matches XC3
     p.firmware = "20.0.0";                     // TODO: confirm from the SDK tags / boot log
     p.user_nickname = "Player";
     p.user_uid_hi = 0x0000000000000001ull;
