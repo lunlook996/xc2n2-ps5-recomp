@@ -811,7 +811,9 @@ void map_physical_memory(::Ctx* c) {
         uint64_t busy_page = g;
         for (uint64_t i = 0; ok && i < kGranulePages; ++i) {
             const uint64_t page = g + i * mem::kPage;
-            if ((add & (1u << i)) && mem::vm_query(page).state != mem::kMemFree) {
+            // Boot 15: one committed RW page sits exactly at the VAMM map start (0x4640400000) regardless of
+            // system_resource_size; adopt committed pages instead of refusing the whole 64 MiB map.
+            if ((add & (1u << i)) && mem::vm_query(page).state != mem::kMemFree && [&]{ os::MemoryInfo mi{}; return !os::vm_query(page, &mi) || mi.state != os::kMemCommit; }()) {
                 busy_page = page;
                 ok = false;
             }
@@ -866,7 +868,8 @@ void map_physical_memory(::Ctx* c) {
             // Write watch: the write tracker reads which pages the CPU wrote (os::write_watch_poll) instead of making them read-only; a
             // protection change under a live GPU import of these pages hung the NVIDIA GPU once the CPU and GPU overlapped (write_watch.cpp).
             // The granule is reserved here and armed once its first pages are committed (below).
-            if (os::vm_reserve(g, kGranule, os::kPageReadWrite, false, /*write_watch*/ true) != g) {
+            if (os::vm_reserve(g, kGranule, os::kPageReadWrite, false, /*write_watch*/ true) != g &&
+                mem::vm_query(g).state == mem::kMemFree) {  // boot 15: adopted granule already committed
                 NXLOG_E(kTag, "MapPhysicalMemory: reserving %llx failed, error %lu", U(g), static_cast<unsigned long>(os::last_error()));
                 svc_ret(c, kernel::kOutOfMemory);
                 return;
