@@ -28,6 +28,14 @@
 5. 把生成的 `.ffpkg` 通过 ShadowMountPlus 安装到 PS5，或用 Builder 的
    FTP 部署功能直接传到 PS5（需 PS5 上运行 ftpsrv，默认端口 2121）。
 
+
+补充（Builder 实测要点）：
+- 选择 dump 的**上级文件夹**（不要选到 exefs/romfs 里面）。
+- 可完整构建，也可用 `--shaders-only` 只构建 shader 包。
+- shader 产物部署到数据目录：`shader_cache.preload.pack`、
+  `shader_cache/results.tsv`、`programs.bin` 三件套缺一不可。
+- launcher 使用 eboot + ini，`data_root` 可自定义路径。
+
 ## 方式二：源码构建 / Build from source
 
 环境：Linux（或 Windows + WSL2 Ubuntu 24.04）、Python 3、.NET 10
