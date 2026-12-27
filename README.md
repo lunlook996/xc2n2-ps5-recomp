@@ -1,5 +1,7 @@
 # xc2n2-ps5-recomp — Xenoblade Chronicles 2: Switch 2 Edition (Native PS5 Static Recompilation)
 
+English | [简体中文](README.zh-CN.md)
+
 > **Status: M1 scaffold (2026-12-24). Not playable yet.** This repository was derived
 > from Cloudiny's `xc3n2-ps5-recomp` (PS5 base: `nxrt` runtime, `ps5/` platform layer,
 > Builder/ffpkg template) with the core game layer of weile10000's `xc2-ns2-recomp`
