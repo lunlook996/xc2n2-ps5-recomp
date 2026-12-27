@@ -887,9 +887,9 @@ def _run_xc2n2_switch2_pipeline(
     if include_shaders:
         out_pack = title_dir / "shader_cache.preload.pack"
         out_tsv = title_dir / "shader_cache" / "results.tsv"
-        corpus_ver_marker = title_dir / "shader_cache" / ".pack_v8"
+        corpus_ver_marker = title_dir / "shader_cache" / ".pack_v9"
         cached_shader_count = _nxspack_shader_count(out_pack)
-        if cached_shader_count is not None and out_tsv.is_file() and corpus_ver_marker.is_file():
+        if cached_shader_count is not None and out_tsv.is_file() and corpus_ver_marker.is_file() and (title_dir / "programs.bin").is_file():
             _log(
                 f"[shaders] Offline shader pack cached: {out_pack} "
                 f"({cached_shader_count} shaders, {out_pack.stat().st_size / (1024**2):.1f} MiB)"
@@ -906,12 +906,37 @@ def _run_xc2n2_switch2_pipeline(
                 )
             corpus_dir = sub_cwd / "shader_corpus"
             cache_dir = sub_cwd / "shader_cache"
-            if not (corpus_dir / ".corpus_v5").is_file():
+            # Upstream pipeline (weile10000/xc2-ns2-recomp tools/shader/cache, vendored
+            # in scripts/shader_cache): index bf*.ard -> extract embedded groups ->
+            # translate -> programs.bin. Measured 12,104 shaders vs 3,543 from the
+            # extension-scan extractor (boot 19 black screen, 1,796 missing).
+            if not (corpus_dir / ".corpus_v6").is_file() and cache_dir.exists():
+                shutil.rmtree(cache_dir)  # stale partial cache (boot 19: 3,543 shaders)
+            ard_candidates = sorted(effective_game_dir.rglob("bf*.ard"),
+                                    key=lambda q: q.stat().st_size, reverse=True)
+            if ard_candidates and not (cache_dir / "results.tsv").is_file():
+                ard_path = ard_candidates[0]
+                exefs_candidates = [d for d in (effective_game_dir / "program" / "1" / "exefs",
+                                                effective_game_dir / "base" / "exefs",
+                                                effective_game_dir / "exefs") if d.is_dir()]
+                bc_cmd = [sys.executable, str(PROJECT_ROOT / "scripts" / "shader_cache" / "build_cache.py"),
+                          "--ard", str(ard_path), "--cache", str(cache_dir),
+                          "--harness", str(harness_dll), "--no-val",
+                          "--programs", str(title_dir / "programs.bin"),
+                          "--work", str(sub_cwd / "shader-cache-work"),
+                          "--jobs", str(worker_jobs)]
+                if exefs_candidates:
+                    bc_cmd += ["--exefs", str(exefs_candidates[0])]
+                _log(f"[shaders] Upstream shader-cache pipeline on {ard_path}...")
+                _run_logged(bc_cmd, cwd=sub_cwd, env=env, log_cb=log_cb)
+                (corpus_dir).mkdir(parents=True, exist_ok=True)
+                (corpus_dir / ".corpus_v6").write_text("v6\n", encoding="utf-8")
+            if not (corpus_dir / ".corpus_v6").is_file():
                 if corpus_dir.exists():
                     shutil.rmtree(corpus_dir)
                 if cache_dir.exists():
                     shutil.rmtree(cache_dir)
-            if not (corpus_dir / "unique.tsv").is_file():
+            if not (corpus_dir / "unique.tsv").is_file() and not (cache_dir / "results.tsv").is_file():
                 _log(f"[shaders] Extracting full XC2 Switch 2 shader corpus (.wismda + .wipac + .wimdo + exefs/main) -> {corpus_dir}...")
                 _run_logged(
                     [
@@ -928,7 +953,7 @@ def _run_xc2n2_switch2_pipeline(
                     env=lift_env,
                     log_cb=log_cb,
                 )
-                (corpus_dir / ".corpus_v5").write_text("v5\n", encoding="utf-8")
+                (corpus_dir / ".corpus_v6").write_text("v6\n", encoding="utf-8")
             if not (cache_dir / "results.tsv").is_file():
                 _log(f"[shaders] Translating Ampere shaders -> SPIR-V ({worker_jobs} jobs)...")
                 _run_logged(
@@ -969,8 +994,9 @@ def _run_xc2n2_switch2_pipeline(
             )
             out_tsv.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(cache_dir / "results.tsv", out_tsv)
-            _write_programs_bin(corpus_dir / "unique.tsv", title_dir / "programs.bin")
-            corpus_ver_marker.write_text("v8\n", encoding="utf-8")
+            if not (title_dir / "programs.bin").is_file():
+                _write_programs_bin(corpus_dir / "unique.tsv", title_dir / "programs.bin")
+            corpus_ver_marker.write_text("v9\n", encoding="utf-8")
 
     # 4. Generate 4K BC7 artwork (single-cover-only)
     generate_port_artwork(title_dir / "sce_sys", options=artwork_options)

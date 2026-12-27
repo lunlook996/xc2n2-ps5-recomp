@@ -275,8 +275,8 @@ def test_xc2_extract_shaders_find_archives_handles_program_1_root(tmp_path: Path
 
 def test_cli_shader_cache_markers_bumped_for_dlc_cmp_zlib() -> None:
     cli_py = (Path(__file__).resolve().parent.parent / "builder" / "cli.py").read_text(encoding="utf-8")
-    assert '".pack_v8"' in cli_py
-    assert '".corpus_v5"' in cli_py
+    assert '".pack_v9"' in cli_py
+    assert '".corpus_v6"' in cli_py
 
 
 def test_custom_data_root_ini_and_marker(tmp_path: Path) -> None:
