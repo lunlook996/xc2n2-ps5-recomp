@@ -3,10 +3,11 @@
 English | [简体中文](README.zh-CN.md)
 
 > **Status: work in progress — boots into the game on real PS5 hardware
-> (2026-12-27), not yet playable.** 30 FPS, 4K swapchain, audio and controller
-> input working; UI / title / settings / battle HUD render correctly, but the
-> 3D scene is still black while missing shaders collected at runtime
-> (`dump_missing`, ~1,800 programs) are being merged into the shader pack.
+> (2026-12-28), playable with visual issues.** 30 FPS, full-screen 3D scene,
+> audio and controller input working; UI / title / settings / battle HUD render
+> correctly and Simplified Chinese is verified on hardware. Some objects still
+> render black/transparent and ground lighting is overexposed while SUATOM
+> atomic shader semantics are being restored.
 > AV1 cutscenes are not connected yet. This repository was derived
 > from Cloudiny's `xc3n2-ps5-recomp` (PS5 base: `nxrt` runtime, `ps5/` platform layer,
 > Builder/ffpkg template) with the core game layer of weile10000's `xc2-ns2-recomp`
@@ -14,12 +15,14 @@ English | [简体中文](README.zh-CN.md)
 > PC enhancement features (nav overlay, party switch, wardrobe, voice subtitles, PBR,
 > freecam, …) are intentionally cut for v1.
 >
-> **Current state (2026-12-27, firmware 5.50 test unit):**
+> **Current state (2026-12-28, firmware 5.50 test unit):**
 > - ✅ Boots into the game; all 7 modules initialize; 30 FPS, 4K swapchain
 > - ✅ Audio and DualSense input working
 > - ✅ UI, title screen, settings and battle HUD render normally
-> - 🔧 3D scene (characters + background) black: main-scene shaders missing
->   from the preload pack; runtime `dump_missing` collection + merge in progress
+> > - ✅ Full-screen 3D scene renders; missing shaders merged (missing = 0)
+> - ✅ Simplified Chinese verified on hardware (zh-Hans)
+> - 🔧 Some objects black/transparent, ground overexposed: SUATOM atomic
+>   write-zero patch being replaced with restored atomic semantics
 > - 🔧 AV1/Vorbis cutscenes not connected yet (dav1d planned)
 > - ⚠️ Experimental: expect crashes and missing effects; not a release build
 
